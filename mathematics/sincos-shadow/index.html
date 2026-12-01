@@ -3,1014 +3,815 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sine & Cosine — Shadow Visualizer</title>
+<title>Sine & Cosine — Shadow Projector</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;700&display=swap');
-
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-
 :root{
-  --bg:#1a1d2e;
-  --surface:#252840;
-  --border:#383b5a;
-  --text:#e8e6f0;
-  --muted:#8884a8;
-  --sin:#38bdf8;
-  --cos:#fb923c;
-  --stick:#fbbf24;
-  --tri:#a3e635;
-  --accent:#7c3aed;
+  --bg:#04060d;--panel:#090d18;--border:#1a2035;
+  --sin:#00ffb3;--cos:#ff4d94;--stk:#ffe566;
+  --purple:#a78bfa;--muted:#4a5568;--text:#c8d6e5;
 }
-
 body{
-  background:var(--bg);
-  color:var(--text);
-  font-family:'JetBrains Mono',monospace;
-  min-height:100vh;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  padding:12px 10px 24px;
-  gap:10px;
+  background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:16px 10px 32px;gap:12px;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%,rgba(99,70,220,.18) 0%,transparent 65%),
+    radial-gradient(ellipse 40% 30% at 80% 110%,rgba(0,255,179,.06) 0%,transparent 55%),
+    radial-gradient(ellipse 40% 30% at 20% 110%,rgba(255,77,148,.06) 0%,transparent 55%);
 }
-
-header{
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  gap:4px;
-  width:100%;
-  max-width:720px;
-}
-
-h1{
-  font-family:'Lora',serif;
-  font-weight:400;
-  font-style:italic;
-  font-size:clamp(1rem,4vw,1.5rem);
-  color:var(--text);
-  letter-spacing:0.02em;
-  text-align:center;
-}
-h1 .s{color:var(--sin)}
-h1 .c{color:var(--cos)}
-
-.credit{
-  font-size:clamp(0.48rem,1.8vw,0.58rem);
-  color:var(--muted);
-  letter-spacing:0.14em;
-}
-.credit em{color:#c4b5fd;font-style:italic;font-family:'Lora',serif}
-
-/* Mode bar */
-.mode-bar{
-  display:flex;
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:8px;
-  overflow:hidden;
-  width:100%;
-  max-width:720px;
-}
-.mode-btn{
-  flex:1;padding:9px 4px;
-  border:none;background:transparent;
-  color:var(--muted);
-  font-family:'JetBrains Mono',monospace;
-  font-size:clamp(0.5rem,1.8vw,0.62rem);
-  cursor:pointer;transition:all .2s;
-  border-right:1px solid var(--border);
-}
-.mode-btn:last-child{border-right:none}
-.mode-btn.active{background:var(--accent);color:#fff}
-
-/* Canvas */
-.canvas-wrap{
-  position:relative;
-  width:100%;max-width:720px;
-  border:1px solid var(--border);
-  border-radius:10px;overflow:hidden;
-  background:#0f1120;
-  cursor:crosshair;
-  touch-action:none;
-}
-canvas{display:block;width:100%;height:auto}
-
-/* Controls */
-.controls{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
-  gap:8px;width:100%;max-width:720px;
-}
-.card{
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:8px;
-  padding:11px 13px;
-}
-.card-title{
-  font-size:0.52rem;letter-spacing:0.2em;
-  text-transform:uppercase;color:var(--muted);
-  margin-bottom:9px;
-}
-
-/* Lights */
-.lights-grid{display:flex;gap:6px;flex-wrap:wrap}
-.light-btn{
-  flex:1;display:flex;align-items:center;gap:6px;
-  padding:8px 8px;border:1px solid var(--border);
-  border-radius:5px;background:transparent;
-  cursor:pointer;transition:all .2s;
-  font-family:'JetBrains Mono',monospace;
-  font-size:0.56rem;color:var(--muted);
-  white-space:nowrap;justify-content:center;
-}
-.light-btn .bulb{
-  width:11px;height:11px;border-radius:50%;
-  border:2px solid currentColor;flex-shrink:0;transition:all .2s;
-}
-.light-btn[data-axis=x].on{border-color:var(--cos);color:var(--cos)}
-.light-btn[data-axis=x].on .bulb{background:var(--cos);box-shadow:0 0 6px var(--cos)}
-.light-btn[data-axis=y].on{border-color:var(--sin);color:var(--sin)}
-.light-btn[data-axis=y].on .bulb{background:var(--sin);box-shadow:0 0 6px var(--sin)}
-
-/* Angle display */
-.angle-display{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
-.angle-big{font-family:'Lora',serif;font-size:1.4rem;color:var(--stick)}
-.angle-rad{font-size:0.54rem;color:var(--muted)}
-
-input[type=range]{
-  -webkit-appearance:none;width:100%;height:5px;
-  border-radius:3px;background:var(--border);outline:none;cursor:pointer;
-}
-input[type=range]::-webkit-slider-thumb{
-  -webkit-appearance:none;width:18px;height:18px;
-  border-radius:50%;background:var(--stick);cursor:pointer;
-}
-input[type=range].sin-range::-webkit-slider-thumb{background:var(--sin)}
-
-/* Motion */
-.motion-btns{display:flex;gap:5px;margin-bottom:8px}
-.motion-btn{
-  flex:1;padding:7px 2px;
-  border:1px solid var(--border);border-radius:4px;
-  background:transparent;color:var(--muted);
-  font-family:'JetBrains Mono',monospace;font-size:0.54rem;
-  cursor:pointer;transition:all .2s;
-}
-.motion-btn.active{background:rgba(124,58,237,.2);border-color:var(--accent);color:#c4b5fd}
-
-.speed-row{display:flex;align-items:center;gap:7px}
-.speed-label{font-size:0.52rem;color:var(--muted);white-space:nowrap}
-
-/* Value boxes */
-.values-row{display:flex;gap:6px}
-.val-box{
-  flex:1;background:#0f1120;border:1px solid var(--border);
-  border-radius:5px;padding:8px 6px;text-align:center;
-}
-.val-label{font-size:0.47rem;letter-spacing:0.1em;margin-bottom:3px}
-.val-num{font-size:1.05rem;font-family:'Lora',serif}
-.val-box.sin .val-label,.val-box.sin .val-num{color:var(--sin)}
-.val-box.cos .val-label,.val-box.cos .val-num{color:var(--cos)}
-
-/* Triangle toggle */
-.tri-btn{
-  display:flex;align-items:center;gap:7px;
-  padding:8px 10px;border:1px solid var(--border);
-  border-radius:5px;background:transparent;
-  cursor:pointer;font-family:'JetBrains Mono',monospace;
-  font-size:0.56rem;color:var(--muted);width:100%;
-  transition:all .2s;
-}
-.tri-btn.on{border-color:var(--tri);color:var(--tri)}
-.tri-btn .tri-icon{
-  width:14px;height:14px;flex-shrink:0;
-  border-left:2px solid currentColor;
-  border-bottom:2px solid currentColor;
-  position:relative;
-}
-.tri-btn .tri-icon::after{
-  content:'';position:absolute;
-  top:0;right:0;bottom:0;left:0;
-  border-top:2px solid currentColor;
-  transform:skew(45deg) scaleX(.7) translateX(4px);
-}
-
-.hint{
-  font-size:0.48rem;color:var(--muted);text-align:center;
-  letter-spacing:0.06em;margin-top:2px;
-}
+.header{width:100%;max-width:800px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--border);padding-bottom:12px;}
+.htext h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(1rem,3.2vw,1.45rem);letter-spacing:-.02em;line-height:1;background:linear-gradient(95deg,var(--sin) 0%,#7df9ff 40%,var(--cos) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.htext .sub{font-family:'Space Mono',monospace;font-size:.55rem;color:var(--muted);margin-top:4px;letter-spacing:.12em;}
+.htext .sub em{color:var(--purple);font-style:normal;}
+.mode-pills{display:flex;gap:6px;}
+.mpill{padding:7px 18px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Space Mono',monospace;font-size:.6rem;letter-spacing:.08em;cursor:pointer;transition:all .22s;white-space:nowrap;text-transform:uppercase;}
+.mpill:hover{border-color:#3b4f72;color:var(--text);}
+.mpill.active{background:rgba(99,70,220,.2);border-color:#6346dc;color:#c4b5fd;}
+.scene-wrap{width:100%;max-width:800px;position:relative;border-radius:6px;overflow:hidden;border:1px solid var(--border);box-shadow:0 0 0 1px rgba(99,70,220,.12),0 24px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.04);}
+.scene-wrap::before,.scene-wrap::after{content:'';position:absolute;width:24px;height:24px;border-color:rgba(99,70,220,.5);border-style:solid;z-index:2;pointer-events:none;}
+.scene-wrap::before{top:0;left:0;border-width:2px 0 0 2px;border-radius:3px 0 0 0;}
+.scene-wrap::after{bottom:0;right:0;border-width:0 2px 2px 0;border-radius:0 0 3px 0;}
+canvas{display:block;width:100%;height:auto;background:#04060d;}
+.hint{font-family:'Space Mono',monospace;font-size:.5rem;color:var(--muted);letter-spacing:.1em;text-align:center;}
+.controls{width:100%;max-width:800px;display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media(min-width:540px){.controls{grid-template-columns:repeat(4,1fr);}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:12px 13px;}
+.ct{font-family:'Space Mono',monospace;font-size:.48rem;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+.lrow{display:flex;flex-direction:column;gap:7px;}
+.lbtn{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:3px;border:1px solid var(--border);background:transparent;font-family:'Space Mono',monospace;font-size:.56rem;color:var(--muted);cursor:pointer;transition:all .2s;text-align:left;letter-spacing:.04em;}
+.lbtn .dot{width:9px;height:9px;border-radius:50%;border:2px solid currentColor;flex-shrink:0;transition:all .25s;}
+.lbtn.yon{border-color:var(--sin);color:var(--sin);}
+.lbtn.yon .dot{background:var(--sin);box-shadow:0 0 10px var(--sin);}
+.lbtn.xon{border-color:var(--cos);color:var(--cos);}
+.lbtn.xon .dot{background:var(--cos);box-shadow:0 0 10px var(--cos);}
+.anum{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.65rem;color:var(--stk);line-height:1;letter-spacing:-.03em;text-align:center;}
+.asub{font-family:'Space Mono',monospace;font-size:.52rem;color:var(--muted);margin-bottom:6px;text-align:center;}
+.astep-row{display:flex;align-items:center;gap:4px;margin-bottom:7px;}
+.astep{padding:5px 7px;border:1px solid var(--border);border-radius:3px;background:transparent;color:var(--stk);font-family:'Space Mono',monospace;font-size:.58rem;cursor:pointer;transition:background .15s,border-color .15s;white-space:nowrap;line-height:1;}
+.astep:hover{background:rgba(255,229,102,.1);border-color:rgba(255,229,102,.4);}
+.astep:active{background:rgba(255,229,102,.2);}
+.astep-fine{color:var(--muted);border-color:transparent;}
+.astep-fine:hover{color:var(--stk);border-color:rgba(255,229,102,.3);}
+.snap-section{width:100%;max-width:800px;}
+.snap-label{font-family:'Space Mono',monospace;font-size:.45rem;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-bottom:5px;text-align:center;}
+.snap-row{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;}
+.snapbtn{padding:5px 9px;border-radius:3px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Space Mono',monospace;font-size:.55rem;cursor:pointer;transition:all .18s;white-space:nowrap;}
+.snapbtn:hover{border-color:rgba(167,139,250,.5);color:#c4b5fd;background:rgba(99,70,220,.12);}
+.snapbtn:active{background:rgba(99,70,220,.25);}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--border);border-radius:2px;outline:none;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--stk);cursor:pointer;box-shadow:0 0 8px rgba(255,229,102,.6);}
+.mbtns{display:flex;gap:4px;margin-bottom:9px;}
+.mbtn{flex:1;padding:7px 2px;border:1px solid var(--border);border-radius:3px;background:transparent;font-family:'Space Mono',monospace;font-size:.5rem;color:var(--muted);cursor:pointer;transition:all .2s;letter-spacing:.05em;}
+.mbtn.active{background:rgba(99,70,220,.18);border-color:#6346dc;color:#c4b5fd;}
+.sprow{display:flex;align-items:center;gap:6px;}
+.spl{font-family:'Space Mono',monospace;font-size:.48rem;color:var(--muted);white-space:nowrap;}
+.vals{display:flex;flex-direction:column;gap:6px;}
+.vbox{background:#04060d;border:1px solid var(--border);border-radius:3px;padding:8px 10px;display:flex;align-items:baseline;justify-content:space-between;}
+.vl{font-family:'Space Mono',monospace;font-size:.5rem;letter-spacing:.06em;}
+.vn{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;}
+.vbox.sin .vl,.vbox.sin .vn{color:var(--sin);}
+.vbox.cos .vl,.vbox.cos .vn{color:var(--cos);}
 </style>
 </head>
 <body>
-
-<header>
-  <h1>Shadow of a <span class="s">Sine</span> &amp; <span class="c">Cosine</span></h1>
-  <p class="credit">designed by <em>Onais Madkhali</em></p>
-</header>
-
-<div class="mode-bar">
-  <button class="mode-btn active" id="btn2d">◎  2D — Unit Circle</button>
-  <button class="mode-btn" id="btn3d">⟳  3D — Wave Through Time</button>
+<div class="header">
+  <div class="htext">
+    <h1>Sine &amp; Cosine Shadow Projector</h1>
+    <div class="sub">designed by <em>Onais Madkhali</em></div>
+  </div>
+  <div class="mode-pills">
+    <button class="mpill active" id="btn2d">&#9711; Circle</button>
+    <button class="mpill" id="btn3d">&#12316; Wave</button>
+  </div>
 </div>
-
-<div class="canvas-wrap" id="canvasWrap">
-  <canvas id="cv"></canvas>
-</div>
-<p class="hint">drag the tip of the stick &nbsp;·&nbsp; or use the slider below</p>
-
+<div class="scene-wrap"><canvas id="cv"></canvas></div>
+<p class="hint">drag the stick tip &nbsp;&middot;&nbsp; use slider &nbsp;&middot;&nbsp; or set motion</p>
 <div class="controls">
-
   <div class="card">
-    <div class="card-title">Flash Lights</div>
-    <div class="lights-grid">
-      <button class="light-btn on" data-axis="x" id="lx">
-        <div class="bulb"></div>X → sin
-      </button>
-      <button class="light-btn on" data-axis="y" id="ly">
-        <div class="bulb"></div>Y → cos
-      </button>
-    </div>
-    <div style="margin-top:8px">
-      <button class="tri-btn on" id="triBtn">
-        <span class="tri-icon"></span>Show right triangle
-      </button>
+    <div class="ct">Lights</div>
+    <div class="lrow">
+      <button class="lbtn xon" id="lx"><div class="dot"></div>X-lights &middot; cos &theta;</button>
+      <button class="lbtn yon" id="ly"><div class="dot"></div>Y-lights &middot; sin &theta;</button>
     </div>
   </div>
-
   <div class="card">
-    <div class="card-title">Stick Angle</div>
-    <div class="angle-display">
-      <span class="angle-big" id="angleDeg">45°</span>
-      <span class="angle-rad" id="angleRad">π/4</span>
+    <div class="ct">Angle</div>
+    <div style="text-align:center;margin-bottom:3px;">
+      <div class="anum" id="aDeg">45&deg;</div>
+      <div class="asub" id="aRad">&pi; / 4</div>
     </div>
-    <input type="range" id="angleSlider" min="0" max="360" step="0.5" value="45">
+    <div class="astep-row" style="justify-content:center;margin-bottom:6px;">
+      <button class="astep" id="aMinus5">-5&deg;</button>
+      <button class="astep astep-fine" id="aMinus1">-1&deg;</button>
+      <button class="astep astep-fine" id="aMinus01">-.1&deg;</button>
+      <button class="astep astep-fine" id="aPlus01">+.1&deg;</button>
+      <button class="astep astep-fine" id="aPlus1">+1&deg;</button>
+      <button class="astep" id="aPlus5">+5&deg;</button>
+    </div>
+    <input type="range" id="aSlider" min="0" max="360" step=".5" value="45">
   </div>
-
   <div class="card">
-    <div class="card-title">Motion</div>
-    <div class="motion-btns">
-      <button class="motion-btn active" id="btnStop">STOP</button>
-      <button class="motion-btn" id="btnCW">CW ↻</button>
-      <button class="motion-btn" id="btnCCW">CCW ↺</button>
+    <div class="ct">Motion</div>
+    <div class="mbtns">
+      <button class="mbtn active" id="bStop">STOP</button>
+      <button class="mbtn" id="bCW">CW</button>
+      <button class="mbtn" id="bCCW">CCW</button>
     </div>
-    <div class="speed-row">
-      <span class="speed-label">Speed</span>
-      <input type="range" class="sin-range" id="speedSlider" min="0.05" max="3" step="0.05" value="0.5">
-      <span class="speed-label" id="speedVal">0.50×</span>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">Values</div>
-    <div class="values-row">
-      <div class="val-box sin"><div class="val-label">sin θ</div><div class="val-num" id="sinVal">0.7071</div></div>
-      <div class="val-box cos"><div class="val-label">cos θ</div><div class="val-num" id="cosVal">0.7071</div></div>
+    <div class="sprow">
+      <span class="spl">spd</span>
+      <input type="range" id="spSlider" min=".05" max="3" step=".05" value=".5">
+      <span class="spl" id="spVal">.50x</span>
     </div>
   </div>
-
+  <div class="card">
+    <div class="ct">Values</div>
+    <div class="vals">
+      <div class="vbox sin"><span class="vl">sin &theta;</span><span class="vn" id="sinV">0.7071</span></div>
+      <div class="vbox cos"><span class="vl">cos &theta;</span><span class="vn" id="cosV">0.7071</span></div>
+    </div>
+  </div>
 </div>
-
+<div class="snap-section">
+  <div class="snap-label">snap to special angle</div>
+  <div class="snap-row">
+    <button class="snapbtn" data-deg="0">0&deg;</button>
+    <button class="snapbtn" data-deg="30">30&deg;</button>
+    <button class="snapbtn" data-deg="45">45&deg;</button>
+    <button class="snapbtn" data-deg="60">60&deg;</button>
+    <button class="snapbtn" data-deg="90">90&deg;</button>
+    <button class="snapbtn" data-deg="120">120&deg;</button>
+    <button class="snapbtn" data-deg="135">135&deg;</button>
+    <button class="snapbtn" data-deg="150">150&deg;</button>
+    <button class="snapbtn" data-deg="180">180&deg;</button>
+    <button class="snapbtn" data-deg="210">210&deg;</button>
+    <button class="snapbtn" data-deg="225">225&deg;</button>
+    <button class="snapbtn" data-deg="240">240&deg;</button>
+    <button class="snapbtn" data-deg="270">270&deg;</button>
+    <button class="snapbtn" data-deg="300">300&deg;</button>
+    <button class="snapbtn" data-deg="315">315&deg;</button>
+    <button class="snapbtn" data-deg="330">330&deg;</button>
+  </div>
+</div>
 <script>
-// ═══════════════════════════════════════════════════════════════════
-// STATE
-// ═══════════════════════════════════════════════════════════════════
-let angle = 45 * Math.PI / 180;
-let motion = 0;
-let speed  = 0.5;
-let lastTime = null;
-let showTri = true;
-const lights = { x: true, y: true };
-
-let mode = '2d';
-let transition = 0;
-let transitioning = false;
-let transDir = 0;
-
-// shadow flash animation
-let sinFlash = 0, cosFlash = 0; // 0..1, decays
-
-// drag state
-let dragging = false;
-
-const WAVE_LEN = 280;
-const waveHistory = [];
-
-const cv  = document.getElementById('cv');
-const ctx = cv.getContext('2d');
-const wrap = document.getElementById('canvasWrap');
-
-// ═══════════════════════════════════════════════════════════════════
-// SIZING
-// ═══════════════════════════════════════════════════════════════════
-let W, H, CX, CY, R;
-let OX3, OY3, sXY, sZ;
-
-function resize() {
-  const maxW = Math.min(720, window.innerWidth - 20);
-  W = maxW;
-  H = Math.round(maxW * (520/720));
-  cv.width  = W;
-  cv.height = H;
-  CX = W / 2;
-  CY = H / 2;
-  R  = Math.round(W * 0.268);
-  const sc = W / 720;
-  OX3 = Math.round(210 * sc);
-  OY3 = Math.round(390 * sc);
-  sXY = Math.round(128 * sc);
-  sZ  = 1.6 * sc;
+var angle=Math.PI/4,motion=0,speed=0.5,last=null;
+var lights={x:true,y:true};
+var mode='2d',T=0,tDir=0,tGo=false;
+var WAVE_LEN=300,hist=[];
+var cv=document.getElementById('cv');
+var ctx=cv.getContext('2d');
+var W,H,CX,CY,R,O3x,O3y,s3xy,s3z;
+function resize(){
+  var maxW=Math.min(800,window.innerWidth-20);
+  W=maxW;H=Math.round(maxW*.72);
+  cv.width=W;cv.height=H;
+  CX=W/2;CY=H*0.47;R=Math.round(W*.255);
+  var sc=W/800;
+  O3x=Math.round(190*sc);O3y=Math.round(420*sc);
+  s3xy=Math.round(135*sc);s3z=1.72*sc;
 }
-resize();
-window.addEventListener('resize', () => { resize(); });
-
-// ═══════════════════════════════════════════════════════════════════
-// MATH HELPERS
-// ═══════════════════════════════════════════════════════════════════
-function lerp(a,b,t){ return a+(b-a)*t; }
-function ease(t){ return t<.5?2*t*t:-1+(4-2*t)*t; }
-
-const xDir={x:.92,y:.22}, yDir={x:0,y:-1}, zDir={x:.68,y:-.22};
-
-function project(wx,wy,wz,t){
-  const e=ease(t);
-  const sx2=CX+wx*R, sy2=CY-wy*R;
-  const sx3=OX3+wx*sXY*xDir.x+wy*sXY*yDir.x+wz*sZ*zDir.x;
-  const sy3=OY3+wx*sXY*xDir.y+wy*sXY*yDir.y+wz*sZ*zDir.y;
-  return{sx:lerp(sx2,sx3,e),sy:lerp(sy2,sy3,e)};
+resize();window.addEventListener('resize',resize);
+var XD={x:.90,y:.23},YD={x:0,y:-1},ZD={x:.66,y:-.22};
+function lp(a,b,t){return a+(b-a)*t;}
+function ease(t){return t<.5?2*t*t:-1+(4-2*t)*t;}
+function proj(wx,wy,wz,t){
+  var e=ease(t);
+  return{
+    sx:lp(CX+wx*R,O3x+wx*s3xy*XD.x+wy*s3xy*YD.x+wz*s3z*ZD.x,e),
+    sy:lp(CY-wy*R,O3y+wx*s3xy*XD.y+wy*s3xy*YD.y+wz*s3z*ZD.y,e)
+  };
 }
-function proj0(wx,wy,t){ return project(wx,wy,0,t); }
-
-// ═══════════════════════════════════════════════════════════════════
-// UI WIRING
-// ═══════════════════════════════════════════════════════════════════
-document.querySelectorAll('.light-btn').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    lights[btn.dataset.axis]=!lights[btn.dataset.axis];
-    btn.classList.toggle('on',lights[btn.dataset.axis]);
+function p0(wx,wy){return proj(wx,wy,0,T);}
+var drag=false;
+function evPos(e){
+  var r=cv.getBoundingClientRect(),sc=W/r.width;
+  var cx='touches'in e?e.touches[0].clientX:e.clientX;
+  var cy='touches'in e?e.touches[0].clientY:e.clientY;
+  return{px:(cx-r.left)*sc,py:(cy-r.top)*sc};
+}
+cv.addEventListener('mousedown',function(e){
+  var pos=evPos(e),tp=p0(Math.cos(angle),Math.sin(angle));
+  if(Math.hypot(pos.px-tp.sx,pos.py-tp.sy)<R*.4){drag=true;e.preventDefault();}
+});
+cv.addEventListener('mousemove',function(e){
+  if(!drag)return;e.preventDefault();
+  var pos=evPos(e);
+  angle=Math.atan2(-(pos.py-CY),(pos.px-CX));
+  angle=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);updateUI();
+});
+cv.addEventListener('mouseup',function(){drag=false;});
+cv.addEventListener('touchstart',function(e){
+  var pos=evPos(e),tp=p0(Math.cos(angle),Math.sin(angle));
+  if(Math.hypot(pos.px-tp.sx,pos.py-tp.sy)<R*.42){drag=true;e.preventDefault();}
+},{passive:false});
+cv.addEventListener('touchmove',function(e){
+  if(!drag)return;e.preventDefault();
+  var pos=evPos(e);
+  angle=Math.atan2(-(pos.py-CY),(pos.px-CX));
+  angle=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);updateUI();
+},{passive:false});
+cv.addEventListener('touchend',function(){drag=false;});
+document.getElementById('ly').addEventListener('click',function(){lights.y=!lights.y;this.classList.toggle('yon',lights.y);});
+document.getElementById('lx').addEventListener('click',function(){lights.x=!lights.x;this.classList.toggle('xon',lights.x);});
+var aSlider=document.getElementById('aSlider');
+aSlider.addEventListener('input',function(){angle=parseFloat(aSlider.value)*Math.PI/180;updateUI();});
+function stepAngle(deg){angle=(angle+deg*Math.PI/180);angle=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);updateUI();}
+function snapTo(deg){angle=deg*Math.PI/180;updateUI();}
+document.getElementById('aMinus5').addEventListener('click',function(){stepAngle(-5);});
+document.getElementById('aMinus1').addEventListener('click',function(){stepAngle(-1);});
+document.getElementById('aMinus01').addEventListener('click',function(){stepAngle(-0.1);});
+document.getElementById('aPlus01').addEventListener('click',function(){stepAngle(0.1);});
+document.getElementById('aPlus1').addEventListener('click',function(){stepAngle(1);});
+document.getElementById('aPlus5').addEventListener('click',function(){stepAngle(5);});
+document.querySelectorAll('.snapbtn').forEach(function(btn){
+  btn.addEventListener('click',function(){snapTo(parseFloat(btn.dataset.deg));setMot(0);});
+});
+['Stop','CW','CCW'].forEach(function(n){
+  document.getElementById('b'+n).addEventListener('click',function(){setMot({Stop:0,CW:1,CCW:-1}[n]);});
+});
+document.getElementById('spSlider').addEventListener('input',function(){
+  speed=parseFloat(this.value);document.getElementById('spVal').textContent=speed.toFixed(2)+'x';
+});
+document.getElementById('btn2d').addEventListener('click',function(){setMode('2d');});
+document.getElementById('btn3d').addEventListener('click',function(){setMode('3d');});
+function setMot(m){
+  motion=m;
+  ['Stop','CW','CCW'].forEach(function(n){
+    document.getElementById('b'+n).classList.toggle('active',{0:'Stop',1:'CW','-1':'CCW'}[String(m)]===n);
   });
-});
-
-const triBtn=document.getElementById('triBtn');
-triBtn.addEventListener('click',()=>{
-  showTri=!showTri;
-  triBtn.classList.toggle('on',showTri);
-});
-
-const angleSlider=document.getElementById('angleSlider');
-angleSlider.addEventListener('input',()=>{
-  angle=parseFloat(angleSlider.value)*Math.PI/180;
-  updateDisplay();
-  if(motion===0) pushHistory(Math.cos(angle),Math.sin(angle));
-});
-
-document.getElementById('btnStop').addEventListener('click',()=>setMotion(0));
-document.getElementById('btnCW').addEventListener('click', ()=>setMotion(1));
-document.getElementById('btnCCW').addEventListener('click',()=>setMotion(-1));
-document.getElementById('speedSlider').addEventListener('input',function(){
-  speed=parseFloat(this.value);
-  document.getElementById('speedVal').textContent=speed.toFixed(2)+'×';
-});
-
-document.getElementById('btn2d').addEventListener('click',()=>switchMode('2d'));
-document.getElementById('btn3d').addEventListener('click',()=>switchMode('3d'));
-
-function switchMode(m){
-  if(mode===m&&!transitioning)return;
-  mode=m; transDir=m==='3d'?1:-1; transitioning=true;
+}
+function setMode(m){
+  if(mode===m&&!tGo)return;
+  mode=m;tDir=m==='3d'?1:-1;tGo=true;
   document.getElementById('btn2d').classList.toggle('active',m==='2d');
   document.getElementById('btn3d').classList.toggle('active',m==='3d');
 }
-
-function setMotion(m){
-  motion=m;
-  ['Stop','CW','CCW'].forEach(n=>document.getElementById('btn'+n).classList.remove('active'));
-  document.getElementById('btn'+{0:'Stop',1:'CW','-1':'CCW'}[String(m)]).classList.add('active');
+function radStr(a){
+  var tbl=[[0,'0'],[1/6,'π/6'],[1/4,'π/4'],[1/3,'π/3'],[1/2,'π/2'],
+    [2/3,'2π/3'],[3/4,'3π/4'],[5/6,'5π/6'],[1,'π'],[7/6,'7π/6'],
+    [5/4,'5π/4'],[4/3,'4π/3'],[3/2,'3π/2'],[5/3,'5π/3'],[7/4,'7π/4'],
+    [11/6,'11π/6'],[2,'2π']];
+  var p=a/Math.PI;
+  for(var i=0;i<tbl.length;i++)if(Math.abs(p-tbl[i][0])<.012)return tbl[i][1];
+  return p.toFixed(3)+'π';
+}
+function updateUI(){
+  var deg=angle*180/Math.PI;
+  document.getElementById('aDeg').textContent=deg.toFixed(1)+'°';
+  document.getElementById('aRad').textContent=radStr(angle);
+  aSlider.value=deg;
+  document.getElementById('sinV').textContent=Math.sin(angle).toFixed(4);
+  document.getElementById('cosV').textContent=Math.cos(angle).toFixed(4);
 }
 
-function updateDisplay(){
-  const deg=angle*180/Math.PI;
-  document.getElementById('angleDeg').textContent=deg.toFixed(1)+'°';
-  // nice radian string
-  const pi=angle/Math.PI;
-  let rStr;
-  if(Math.abs(pi)<0.001) rStr='0';
-  else if(Math.abs(pi-1)<0.001) rStr='π';
-  else if(Math.abs(pi-0.5)<0.001) rStr='π/2';
-  else if(Math.abs(pi-0.25)<0.001) rStr='π/4';
-  else if(Math.abs(pi-1.5)<0.001) rStr='3π/2';
-  else rStr=pi.toFixed(3)+'π';
-  document.getElementById('angleRad').textContent=rStr;
-  angleSlider.value=deg;
-  document.getElementById('sinVal').textContent=Math.sin(angle).toFixed(4);
-  document.getElementById('cosVal').textContent=Math.cos(angle).toFixed(4);
-}
+var SINC='#00ffb3',COSC='#ff4d94',STKC='#ffe566';
 
-// ═══════════════════════════════════════════════════════════════════
-// DRAG INTERACTION
-// ═══════════════════════════════════════════════════════════════════
-function getAngleFromEvent(e){
-  const rect=cv.getBoundingClientRect();
-  const scaleX=W/rect.width;
-  const cx=('touches' in e)?e.touches[0].clientX:e.clientX;
-  const cy=('touches' in e)?e.touches[0].clientY:e.clientY;
-  const px=(cx-rect.left)*scaleX - CX;
-  const py=-((cy-rect.top)*scaleX - CY);
-  return Math.atan2(py,px);
-}
+/* ================================================================
+   REAL CAST SHADOW system
+   Physical model:
+   - Stick is a lit object in space (gold, glowing)
+   - Y-lights: parallel beams from left/right edge → cast HORIZONTAL shadow onto Y-axis
+   - X-lights: parallel beams from top/bottom edge → cast VERTICAL shadow onto X-axis
+   - Shadow is DARK (real shadow!) with soft color tint penumbra
+   - Measurement stripe on top of shadow shows sin/cos extent
+================================================================ */
 
-function startDrag(e){
-  // check proximity to tip
-  const rect=cv.getBoundingClientRect();
-  const scaleX=W/rect.width;
-  const cx=('touches' in e)?e.touches[0].clientX:e.clientX;
-  const cy=('touches' in e)?e.touches[0].clientY:e.clientY;
-  const px=(cx-rect.left)*scaleX;
-  const py=(cy-rect.top)*scaleX;
-  const tip=proj0(Math.cos(angle),Math.sin(angle),transition);
-  const dx=px-tip.sx, dy=py-tip.sy;
-  const dist=Math.sqrt(dx*dx+dy*dy);
-  if(dist<R*0.35){ // generous hit zone
-    dragging=true;
-    e.preventDefault();
+/* Draw the incoming light beam volume — the illuminated region */
+function drawLightVolume(ex,ey,tx,ty,isHoriz,col,alpha){
+  /* ex,ey = light edge start; tx,ty = tip of stick; isHoriz = beam direction */
+  ctx.save();
+  if(isHoriz){
+    /* horizontal beam: full height strip from edge to tip.x */
+    var x0=Math.min(ex,tx),x1=Math.max(ex,tx);
+    var gv=ctx.createLinearGradient(ex,0,tx,0);
+    gv.addColorStop(0,col+'40');gv.addColorStop(1,col+'04');
+    ctx.globalAlpha=alpha*.6;ctx.fillStyle=gv;
+    ctx.fillRect(x0,0,x1-x0,H);
+  }else{
+    /* vertical beam: full width strip from edge to tip.y */
+    var y0=Math.min(ey,ty),y1=Math.max(ey,ty);
+    var gv2=ctx.createLinearGradient(0,ey,0,ty);
+    gv2.addColorStop(0,col+'40');gv2.addColorStop(1,col+'04');
+    ctx.globalAlpha=alpha*.6;ctx.fillStyle=gv2;
+    ctx.fillRect(0,y0,W,y1-y0);
   }
-}
-function moveDrag(e){
-  if(!dragging)return;
-  e.preventDefault();
-  angle=getAngleFromEvent(e);
-  angle=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
-  updateDisplay();
-  if(motion===0) pushHistory(Math.cos(angle),Math.sin(angle));
-}
-function endDrag(){ dragging=false; }
-
-cv.addEventListener('mousedown',startDrag);
-cv.addEventListener('mousemove',moveDrag);
-cv.addEventListener('mouseup',endDrag);
-cv.addEventListener('touchstart',startDrag,{passive:false});
-cv.addEventListener('touchmove',moveDrag,{passive:false});
-cv.addEventListener('touchend',endDrag);
-
-// ═══════════════════════════════════════════════════════════════════
-// DRAWING HELPERS
-// ═══════════════════════════════════════════════════════════════════
-function hexAlpha(hex,a){
-  // append 2-digit alpha to 6-char hex string
-  return hex+Math.round(a*255).toString(16).padStart(2,'0');
+  ctx.restore();
 }
 
-const SIN_COL='#38bdf8';
-const COS_COL='#fb923c';
-const STICK_COL='#fbbf24';
-const TRI_COL='#a3e635';
+/* Draw the SHADOW CONE behind the stick (the dark region the stick blocks) */
+function drawShadowCone(tipX,tipY,axX,axY,isHoriz,col,alpha,sc){
+  /* The stick blocks light. Shadow is the darkened region between tip and axis */
+  ctx.save();
+  var sLen=isHoriz?Math.abs(tipX-axX):Math.abs(tipY-axY);
+  if(sLen<2){ctx.restore();return;}
 
-function drawScene(t){
-  const cos=Math.cos(angle);
-  const sin=Math.sin(angle);
-  const e=ease(t);
+  /* Dark shadow fill — this is the actual "absence of light" */
+  if(isHoriz){
+    /* shadow runs from tipX to axX along horizontal band around the Y-axis */
+    var x0=Math.min(tipX,axX),x1=Math.max(tipX,axX);
+    var halfW=Math.max(6,10*sc); /* half-width of shadow beam perpendicular to travel */
+    /* gradient from opaque at axis-end to transparent at tip */
+    var gs=ctx.createLinearGradient(tipX,0,axX,0);
+    gs.addColorStop(0,'rgba(0,0,0,0)');gs.addColorStop(.7,'rgba(0,0,0,.72)');gs.addColorStop(1,'rgba(0,0,0,.85)');
+    ctx.globalAlpha=alpha*.95;ctx.fillStyle=gs;
+    /* soft elliptical shadow — wider at axis, tapered at tip */
+    var wAtTip=halfW*.3,wAtAx=halfW*1.4;
+    ctx.beginPath();
+    ctx.moveTo(tipX,tipY-wAtTip);
+    ctx.bezierCurveTo(x0+(x1-x0)*.3,tipY-wAtAx*.6, x1-5,tipY-wAtAx, axX,tipY-wAtAx);
+    ctx.lineTo(axX,tipY+wAtAx);
+    ctx.bezierCurveTo(x1-5,tipY+wAtAx, x0+(x1-x0)*.3,tipY+wAtAx*.6, tipX,tipY+wAtTip);
+    ctx.closePath();ctx.fill();
+    /* colored penumbra tint — shadow has a faint color from ambient light bounce */
+    var gp=ctx.createLinearGradient(tipX,0,axX,0);
+    gp.addColorStop(0,col+'00');gp.addColorStop(1,col+'1a');
+    ctx.globalAlpha=alpha*.5;ctx.fillStyle=gp;
+    ctx.beginPath();
+    ctx.moveTo(tipX,tipY-wAtTip*1.8);
+    ctx.bezierCurveTo(x0+(x1-x0)*.3,tipY-wAtAx*1.4, x1-5,tipY-wAtAx*2, axX,tipY-wAtAx*2.2);
+    ctx.lineTo(axX,tipY+wAtAx*2.2);
+    ctx.bezierCurveTo(x1-5,tipY+wAtAx*2, x0+(x1-x0)*.3,tipY+wAtAx*1.4, tipX,tipY+wAtTip*1.8);
+    ctx.closePath();ctx.fill();
+  }else{
+    /* vertical shadow */
+    var y0=Math.min(tipY,axY),y1=Math.max(tipY,axY);
+    var halfH=Math.max(6,10*sc);
+    var gs2=ctx.createLinearGradient(0,tipY,0,axY);
+    gs2.addColorStop(0,'rgba(0,0,0,0)');gs2.addColorStop(.7,'rgba(0,0,0,.72)');gs2.addColorStop(1,'rgba(0,0,0,.85)');
+    ctx.globalAlpha=alpha*.95;ctx.fillStyle=gs2;
+    var hAtTip=halfH*.3,hAtAx=halfH*1.4;
+    ctx.beginPath();
+    ctx.moveTo(tipX-hAtTip,tipY);
+    ctx.bezierCurveTo(tipX-hAtAx*.6,y0+(y1-y0)*.3, tipX-hAtAx,y1-5, tipX-hAtAx,axY);
+    ctx.lineTo(tipX+hAtAx,axY);
+    ctx.bezierCurveTo(tipX+hAtAx,y1-5, tipX+hAtAx*.6,y0+(y1-y0)*.3, tipX+hAtTip,tipY);
+    ctx.closePath();ctx.fill();
+    /* colored penumbra */
+    var gp2=ctx.createLinearGradient(0,tipY,0,axY);
+    gp2.addColorStop(0,col+'00');gp2.addColorStop(1,col+'1a');
+    ctx.globalAlpha=alpha*.5;ctx.fillStyle=gp2;
+    ctx.beginPath();
+    ctx.moveTo(tipX-hAtTip*1.8,tipY);
+    ctx.bezierCurveTo(tipX-hAtAx*1.4,y0+(y1-y0)*.3, tipX-hAtAx*2,y1-5, tipX-hAtAx*2.2,axY);
+    ctx.lineTo(tipX+hAtAx*2.2,axY);
+    ctx.bezierCurveTo(tipX+hAtAx*2,y1-5, tipX+hAtAx*1.4,y0+(y1-y0)*.3, tipX+hAtTip*1.8,tipY);
+    ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+}
 
+/* Draw the actual shadow footprint ON the axis — the measurement */
+function drawAxisShadow(ox,oy,ex,ey,col,alpha,sc){
+  /* Dark base shadow bar on axis */
+  var len=Math.hypot(ex-ox,ey-oy);
+  if(len<2)return;
+  ctx.save();
+
+  /* SHADOW: thick near-black bar on axis — the real shadow */
+  var thick=Math.max(12,18*sc);
+  ctx.globalAlpha=alpha*.92;ctx.strokeStyle='rgba(0,0,0,.88)';ctx.lineWidth=thick;
+  ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke();
+
+  /* MEASUREMENT STRIPE: thin bright colored line on top, shows the extent */
+  ctx.globalAlpha=alpha;ctx.strokeStyle=col;ctx.lineWidth=Math.max(3,4*sc);
+  ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke();
+
+  /* Inner highlight on measurement stripe */
+  ctx.globalAlpha=alpha*.5;ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke();
+
+  ctx.restore();
+}
+
+/* Glowing tip where shadow hits axis */
+function drawShadowTip(x,y,col,alpha,sc){
+  ctx.save();
+  /* Dark contact shadow smear on axis */
+  var smearR=Math.max(16,24*sc);
+  var gs=ctx.createRadialGradient(x,y,0,x,y,smearR);
+  gs.addColorStop(0,'rgba(0,0,0,.7)');gs.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.globalAlpha=alpha*.8;ctx.fillStyle=gs;
+  ctx.beginPath();ctx.arc(x,y,smearR,0,Math.PI*2);ctx.fill();
+  /* Colored glow rim */
+  var gg=ctx.createRadialGradient(x,y,0,x,y,smearR*.8);
+  gg.addColorStop(0,col+'00');gg.addColorStop(.6,col+'22');gg.addColorStop(1,col+'55');
+  ctx.globalAlpha=alpha;ctx.fillStyle=gg;
+  ctx.beginPath();ctx.arc(x,y,smearR*.8,0,Math.PI*2);ctx.fill();
+  /* Bright center dot */
+  ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=20;ctx.globalAlpha=alpha;
+  ctx.beginPath();ctx.arc(x,y,5*sc,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle='rgba(0,0,0,.7)';
+  ctx.beginPath();ctx.arc(x,y,2.5*sc,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+/* Light source beacon at screen edge */
+function drawLightSource(x,y,isHoriz,col,alpha,sc){
+  ctx.save();
+  /* Glow bloom */
+  var gr=ctx.createRadialGradient(x,y,0,x,y,60*sc);
+  gr.addColorStop(0,col+'55');gr.addColorStop(.4,col+'20');gr.addColorStop(1,col+'00');
+  ctx.globalAlpha=alpha*.7;ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,60*sc,0,Math.PI*2);ctx.fill();
+  /* Edge stripe */
+  var gs;
+  if(isHoriz){
+    gs=ctx.createLinearGradient(x,0,x+(x<CX?30:-30)*sc,0);
+  }else{
+    gs=ctx.createLinearGradient(0,y,0,y+(y<CY?30:-30)*sc);
+  }
+  gs.addColorStop(0,col+'cc');gs.addColorStop(1,col+'00');
+  ctx.globalAlpha=alpha*.85;ctx.fillStyle=gs;ctx.strokeStyle=col+'cc';ctx.lineWidth=2;
+  if(isHoriz){
+    ctx.fillRect(x<CX?0:W-6,0,6,H);
+    ctx.beginPath();ctx.moveTo(x<CX?6:W-6,0);ctx.lineTo(x<CX?6:W-6,H);ctx.stroke();
+  }else{
+    ctx.fillRect(0,y<CY?0:H-6,W,6);
+    ctx.beginPath();ctx.moveTo(0,y<CY?6:H-6);ctx.lineTo(W,y<CY?6:H-6);ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* Perpendicular drop-line (thin, shows the geometry) */
+function drawDropLine(x1,y1,x2,y2,col,alpha){
+  ctx.save();
+  ctx.globalAlpha=alpha*.5;ctx.strokeStyle=col;ctx.lineWidth=1;
+  ctx.lineCap='round';ctx.setLineDash([5,6]);
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.setLineDash([]);ctx.restore();
+}
+
+/* Right angle marker */
+function drawRightAngle(px,py,horiz,col,alpha,sc){
+  var s=7*sc;
+  ctx.save();ctx.globalAlpha=alpha*.55;ctx.strokeStyle=col;
+  ctx.lineWidth=1.2;ctx.lineCap='square';
+  ctx.beginPath();
+  if(horiz){
+    var sx=Math.sign(px-CX)||1;
+    ctx.moveTo(px,py-s);ctx.lineTo(px+sx*s,py-s);ctx.lineTo(px+sx*s,py);
+  }else{
+    var sy=Math.sign(py-CY)||1;
+    ctx.moveTo(px+s,py);ctx.lineTo(px+s,py+sy*s);ctx.lineTo(px,py+sy*s);
+  }
+  ctx.stroke();ctx.restore();
+}
+
+/* On-canvas annotation pill */
+function drawAnnotation(midX,midY,txt,col,alpha,sc,arrowDir){
+  /* arrowDir: 'left','right','up','down' — direction arrow points FROM pill TOWARD axis */
+  ctx.save();ctx.globalAlpha=alpha;
+  var fsize=Math.round(10*sc+5);
+  ctx.font='700 '+fsize+'px Space Mono,monospace';
+  var tw=ctx.measureText(txt).width;
+  var pw=tw+14,ph=22;
+  var px=midX-pw/2,py=midY-ph/2;
+  /* Clamp to canvas */
+  px=Math.max(4,Math.min(W-pw-4,px));
+  py=Math.max(4,Math.min(H-ph-4,py));
+  /* Pill background */
+  ctx.fillStyle='rgba(2,4,20,.92)';
+  ctx.beginPath();ctx.roundRect(px,py,pw,ph,5);ctx.fill();
+  /* Colored left border */
+  ctx.fillStyle=col;ctx.fillRect(px,py,3,ph);
+  /* Text */
+  ctx.fillStyle=col;ctx.textBaseline='middle';ctx.textAlign='left';
+  ctx.fillText(txt,px+7,py+ph/2);
+  /* Arrow */
+  ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.lineCap='round';ctx.lineJoin='round';
+  var ax,ay,dx=0,dy=0;
+  if(arrowDir==='right'){ax=px+pw;ay=py+ph/2;dx=1;}
+  else if(arrowDir==='left'){ax=px;ay=py+ph/2;dx=-1;}
+  else if(arrowDir==='down'){ax=px+pw/2;ay=py+ph;dy=1;}
+  else{ax=px+pw/2;ay=py;dy=-1;}
+  ctx.beginPath();
+  ctx.moveTo(ax,ay);ctx.lineTo(ax+dx*8,ay+dy*8);
+  ctx.moveTo(ax+dx*5,ay+dy*5-3*(Math.abs(dy)?1:0));ctx.lineTo(ax+dx*8,ay+dy*8);
+  ctx.moveTo(ax+dx*5,ay+dy*5+3*(Math.abs(dy)?1:0));ctx.lineTo(ax+dx*8,ay+dy*8);
+  ctx.stroke();ctx.restore();
+}
+
+function draw(){
+  var cos=Math.cos(angle),sin=Math.sin(angle);
+  var e=ease(T),fa=1-e;
   ctx.clearRect(0,0,W,H);
+  var sc=W/800;
 
-  // ── 2D background grid ──────────────────────────────────────────
-  if(e<0.97){
-    const ga=1-e;
-    ctx.save();
-    ctx.globalAlpha=ga*0.18;
-    ctx.strokeStyle='#8884a8';ctx.lineWidth=1;
-    const gs=R/4;
-    for(let i=-8;i<=8;i++){
-      ctx.beginPath();ctx.moveTo(CX+i*gs,0);ctx.lineTo(CX+i*gs,H);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(0,CY+i*gs);ctx.lineTo(W,CY+i*gs);ctx.stroke();
-    }
-    ctx.globalAlpha=ga*0.5;
-    // quadrant labels
-    const ql=R*0.6;
-    ctx.font=`bold ${Math.round(R*0.13)}px Lora,serif`;
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='#c4b5fd';
-    ctx.fillText('I',  CX+ql, CY-ql);
-    ctx.fillText('II', CX-ql, CY-ql);
-    ctx.fillText('III',CX-ql, CY+ql);
-    ctx.fillText('IV', CX+ql, CY+ql);
+  /* Background gradient */
+  var g=ctx.createRadialGradient(CX,CY,0,CX,CY,R*2.2);
+  g.addColorStop(0,'rgba(70,50,180,.07)');g.addColorStop(.6,'rgba(30,20,80,.04)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+  /* Subtle dot grid */
+  if(fa>.05){
+    ctx.save();ctx.globalAlpha=fa*.18;
+    var gs=Math.round(W/22);
+    for(var gx=gs;gx<W;gx+=gs)for(var gy=gs;gy<H;gy+=gs){ctx.fillStyle='#334155';ctx.fillRect(gx-.7,gy-.7,1.4,1.4);}
     ctx.restore();
   }
 
-  // ── 3D walls ────────────────────────────────────────────────────
-  if(e>0.02){
-    ctx.globalAlpha=e*0.6;
-    const Z=WAVE_LEN;
-    // YZ (sin) wall — blue tint
-    const yz=[project(0,-1.3,0,t),project(0,1.3,0,t),project(0,1.3,Z,t),project(0,-1.3,Z,t)];
-    ctx.fillStyle='rgba(56,189,248,0.07)';
-    ctx.beginPath();ctx.moveTo(yz[0].sx,yz[0].sy);
-    yz.slice(1).forEach(p=>ctx.lineTo(p.sx,p.sy));ctx.closePath();ctx.fill();
-    // XZ (cos) wall — orange tint
-    const xz=[project(-1.3,0,0,t),project(1.3,0,0,t),project(1.3,0,Z,t),project(-1.3,0,Z,t)];
-    ctx.fillStyle='rgba(251,146,60,0.07)';
-    ctx.beginPath();ctx.moveTo(xz[0].sx,xz[0].sy);
-    xz.slice(1).forEach(p=>ctx.lineTo(p.sx,p.sy));ctx.closePath();ctx.fill();
+  var tipSX=CX+cos*R,tipSY=CY-sin*R;
+  var sinSX=CX,sinSY=CY-sin*R;       /* sin shadow tip on Y-axis */
+  var cosSX=CX+cos*R,cosSY=CY;       /* cos shadow tip on X-axis */
+
+  /* ================================================================
+     2D REAL SHADOW RENDERING
+  ================================================================ */
+  if(fa>.03){
+    /* Y-LIGHTS: horizontal beams → sin θ shadow on Y-axis */
+    if(lights.y){
+      var fromRight=cos>=0,edgeX=fromRight?W:0;
+      /* Light source at edge */
+      drawLightSource(edgeX,tipSY,true,SINC,fa,sc);
+      /* Light volume (illuminated region) */
+      drawLightVolume(edgeX,tipSY,tipSX,tipSY,true,SINC,fa);
+      /* Shadow cone (dark region stick blocks) */
+      drawShadowCone(tipSX,tipSY,sinSX,sinSY,true,SINC,fa,sc);
+    }
+    /* X-LIGHTS: vertical beams → cos θ shadow on X-axis */
+    if(lights.x){
+      var fromTop=sin>=0,edgeY2=fromTop?0:H;
+      drawLightSource(tipSX,edgeY2,false,COSC,fa,sc);
+      drawLightVolume(tipSX,edgeY2,tipSX,tipSY,false,COSC,fa);
+      drawShadowCone(tipSX,tipSY,cosSX,cosSY,false,COSC,fa,sc);
+    }
+  }
+
+  /* ---- 3D walls ---- */
+  if(e>.02){
+    ctx.globalAlpha=e;
+    var Z=WAVE_LEN;
+    var yw=[proj(0,-1.4,0,T),proj(0,1.4,0,T),proj(0,1.4,Z,T),proj(0,-1.4,Z,T)];
+    ctx.fillStyle='rgba(0,255,179,.04)';
+    ctx.beginPath();ctx.moveTo(yw[0].sx,yw[0].sy);
+    yw.slice(1).forEach(function(p){ctx.lineTo(p.sx,p.sy);});ctx.closePath();ctx.fill();
+    var xw=[proj(-1.4,0,0,T),proj(1.4,0,0,T),proj(1.4,0,Z,T),proj(-1.4,0,Z,T)];
+    ctx.fillStyle='rgba(255,77,148,.04)';
+    ctx.beginPath();ctx.moveTo(xw[0].sx,xw[0].sy);
+    xw.slice(1).forEach(function(p){ctx.lineTo(p.sx,p.sy);});ctx.closePath();ctx.fill();
+    ctx.globalAlpha=1;
+    var pTip3=proj(cos,sin,0,T);
+    if(lights.y){
+      var pSin3=proj(0,sin,0,T);
+      ctx.save();ctx.globalAlpha=e*.7;ctx.strokeStyle=SINC;ctx.lineWidth=1.8;ctx.lineCap='round';ctx.setLineDash([7,5]);
+      ctx.beginPath();ctx.moveTo(pTip3.sx,pTip3.sy);ctx.lineTo(pSin3.sx,pSin3.sy);ctx.stroke();ctx.setLineDash([]);
+      var gls=ctx.createRadialGradient(pSin3.sx,pSin3.sy,0,pSin3.sx,pSin3.sy,R*.3*e);
+      gls.addColorStop(0,SINC+'44');gls.addColorStop(1,SINC+'00');
+      ctx.fillStyle=gls;ctx.globalAlpha=e*.6;
+      ctx.beginPath();ctx.arc(pSin3.sx,pSin3.sy,R*.3*e,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=SINC;ctx.shadowColor=SINC;ctx.shadowBlur=16;ctx.globalAlpha=e;
+      ctx.beginPath();ctx.arc(pSin3.sx,pSin3.sy,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+      ctx.font='bold '+Math.round(9*W/800)+'px Space Mono,monospace';
+      ctx.fillStyle=SINC;ctx.globalAlpha=e*.85;ctx.textBaseline='middle';
+      ctx.textAlign=cos>=0?'right':'left';ctx.fillText('sin θ',pSin3.sx+(cos>=0?-8:8),pSin3.sy);ctx.restore();
+    }
+    if(lights.x){
+      var pCos3=proj(cos,0,0,T);
+      ctx.save();ctx.globalAlpha=e*.7;ctx.strokeStyle=COSC;ctx.lineWidth=1.8;ctx.lineCap='round';ctx.setLineDash([7,5]);
+      ctx.beginPath();ctx.moveTo(pTip3.sx,pTip3.sy);ctx.lineTo(pCos3.sx,pCos3.sy);ctx.stroke();ctx.setLineDash([]);
+      var glc=ctx.createRadialGradient(pCos3.sx,pCos3.sy,0,pCos3.sx,pCos3.sy,R*.3*e);
+      glc.addColorStop(0,COSC+'44');glc.addColorStop(1,COSC+'00');
+      ctx.fillStyle=glc;ctx.globalAlpha=e*.6;
+      ctx.beginPath();ctx.arc(pCos3.sx,pCos3.sy,R*.3*e,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=COSC;ctx.shadowColor=COSC;ctx.shadowBlur=16;ctx.globalAlpha=e;
+      ctx.beginPath();ctx.arc(pCos3.sx,pCos3.sy,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+      ctx.font='bold '+Math.round(9*W/800)+'px Space Mono,monospace';
+      ctx.fillStyle=COSC;ctx.globalAlpha=e*.85;ctx.textBaseline='middle';ctx.textAlign='center';
+      ctx.fillText('cos θ',pCos3.sx,pCos3.sy+(sin>=0?-14:12));ctx.restore();
+    }
+  }
+
+  /* ---- wave history ---- */
+  var N=hist.length;
+  if(N>1&&e>.02){
+    ctx.globalAlpha=Math.min(1,e*2.8);
+    if(lights.y){
+      ctx.save();ctx.strokeStyle=SINC;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.beginPath();
+      for(var i=0;i<N;i++){var p=proj(0,hist[i].s,i,T);i===0?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);}
+      ctx.stroke();ctx.strokeStyle=SINC+'12';ctx.lineWidth=1;
+      for(var i=0;i<N;i+=5){var tp=proj(0,hist[i].s,i,T),bp=proj(0,0,i,T);ctx.beginPath();ctx.moveTo(tp.sx,tp.sy);ctx.lineTo(bp.sx,bp.sy);ctx.stroke();}
+      ctx.restore();
+    }
+    if(lights.x){
+      ctx.save();ctx.strokeStyle=COSC;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.beginPath();
+      for(var i=0;i<N;i++){var p=proj(hist[i].c,0,i,T);i===0?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);}
+      ctx.stroke();ctx.strokeStyle=COSC+'12';ctx.lineWidth=1;
+      for(var i=0;i<N;i+=5){var tp=proj(hist[i].c,0,i,T),bp=proj(0,0,i,T);ctx.beginPath();ctx.moveTo(tp.sx,tp.sy);ctx.lineTo(bp.sx,bp.sy);ctx.stroke();}
+      ctx.restore();
+    }
+    if(e>.05){
+      var step=Math.max(1,Math.floor(N/22));
+      for(var i=step;i<N;i+=step){
+        var ga=(1-i/N)*.45*e;if(ga<.01)continue;
+        var gO=proj(0,0,i,T),gT=proj(hist[i].c,hist[i].s,i,T);
+        ctx.save();ctx.globalAlpha=ga;ctx.strokeStyle=STKC;ctx.lineWidth=1.5;ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(gO.sx,gO.sy);ctx.lineTo(gT.sx,gT.sy);ctx.stroke();
+        ctx.fillStyle=STKC;ctx.beginPath();ctx.arc(gT.sx,gT.sy,2.5,0,Math.PI*2);ctx.fill();ctx.restore();
+      }
+    }
     ctx.globalAlpha=1;
   }
 
-  // ── Unit circle ─────────────────────────────────────────────────
-  {
-    ctx.save();
-    ctx.strokeStyle='rgba(200,200,220,0.25)';ctx.lineWidth=1;
-    ctx.beginPath();
-    const N=90;
-    for(let i=0;i<=N;i++){
-      const a=(i/N)*Math.PI*2;
-      const p=proj0(Math.cos(a),Math.sin(a),t);
-      i===0?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);
-    }
-    ctx.stroke();
+  /* ---- polar grid ---- */
+  if(e<.97){
+    ctx.save();ctx.globalAlpha=(1-e)*.08;ctx.strokeStyle='#334155';ctx.lineWidth=.8;
+    [.25,.5,.75,1].forEach(function(r){ctx.beginPath();ctx.arc(CX,CY,r*R,0,Math.PI*2);ctx.stroke();});
+    for(var i=0;i<12;i++){var a=i*Math.PI/6;ctx.beginPath();ctx.moveTo(CX,CY);ctx.lineTo(CX+Math.cos(a)*R*1.2,CY-Math.sin(a)*R*1.2);ctx.stroke();}
     ctx.restore();
   }
-
-  // ── Special angle markers (2D mode) ─────────────────────────────
-  if(e<0.85){
-    const ga=(1-e);
-    const specAngles=[0,30,45,60,90,120,135,150,180,210,225,240,270,300,315,330];
-    ctx.save();
-    ctx.globalAlpha=ga*0.55;
-    specAngles.forEach(deg=>{
-      const a=deg*Math.PI/180;
-      const p=proj0(Math.cos(a),Math.sin(a),t);
-      const o=proj0(Math.cos(a)*0.92,Math.sin(a)*0.92,t);
-      ctx.strokeStyle='rgba(196,181,253,0.6)';ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(o.sx,o.sy);ctx.lineTo(p.sx,p.sy);ctx.stroke();
-      // label only main angles
-      if(deg%30===0){
-        const lp=proj0(Math.cos(a)*1.18,Math.sin(a)*1.18,t);
-        ctx.fillStyle='rgba(196,181,253,0.85)';
-        ctx.font=`${Math.round(R*0.075)}px JetBrains Mono,monospace`;
-        ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillText(deg+'°',lp.sx,lp.sy);
-      }
+  if(e<.85){
+    var d=R*.54;ctx.save();ctx.globalAlpha=(1-e)*.4;
+    ctx.font='italic '+Math.round(R*.1)+'px Georgia,serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#6366f1';
+    [['I',d,-d],['II',-d,-d],['III',-d,d],['IV',d,d]].forEach(function(l){ctx.fillText(l[0],CX+l[1],CY+l[2]);});
+    ctx.restore();
+  }
+  if(e<.8){
+    ctx.save();ctx.globalAlpha=(1-e)*.45;ctx.strokeStyle='#1e293b';ctx.lineWidth=1.2;
+    [0,30,45,60,90,120,135,150,180,210,225,240,270,300,315,330].forEach(function(deg){
+      var a=deg*Math.PI/180;
+      ctx.beginPath();ctx.moveTo(CX+Math.cos(a)*R*.91,CY-Math.sin(a)*R*.91);ctx.lineTo(CX+Math.cos(a)*R,CY-Math.sin(a)*R);ctx.stroke();
     });
     ctx.restore();
   }
+  /* unit circle */
+  ctx.save();ctx.strokeStyle='rgba(99,70,220,.08)';ctx.lineWidth=8;
+  ctx.beginPath();
+  for(var i=0;i<=90;i++){var a=i/90*Math.PI*2,pp=p0(Math.cos(a),Math.sin(a));i===0?ctx.moveTo(pp.sx,pp.sy):ctx.lineTo(pp.sx,pp.sy);}
+  ctx.stroke();
+  ctx.strokeStyle='rgba(148,163,184,.28)';ctx.lineWidth=1.2;
+  ctx.beginPath();
+  for(var i=0;i<=90;i++){var a=i/90*Math.PI*2,pp=p0(Math.cos(a),Math.sin(a));i===0?ctx.moveTo(pp.sx,pp.sy):ctx.lineTo(pp.sx,pp.sy);}
+  ctx.stroke();ctx.restore();
 
-  // ── Axes ────────────────────────────────────────────────────────
-  {
-    const ax1=proj0(-1.45,0,t),ax2=proj0(1.45,0,t);
-    ctx.strokeStyle='rgba(251,146,60,0.6)';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(ax1.sx,ax1.sy);ctx.lineTo(ax2.sx,ax2.sy);ctx.stroke();
+  /* axes */
+  var fs=Math.round(12*W/800);
+  var axA=p0(-1.5,0),axB=p0(1.5,0);
+  ctx.save();ctx.strokeStyle=COSC+'18';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(axA.sx,axA.sy);ctx.lineTo(axB.sx,axB.sy);ctx.stroke();
+  ctx.strokeStyle='rgba(255,77,148,.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(axA.sx,axA.sy);ctx.lineTo(axB.sx,axB.sy);ctx.stroke();
+  ctx.font='700 '+fs+'px Space Grotesk,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(255,77,148,.8)';ctx.fillText('x',axB.sx+14,axB.sy);ctx.restore();
+  var ayA=p0(0,-1.5),ayB=p0(0,1.5);
+  ctx.save();ctx.strokeStyle=SINC+'18';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(ayA.sx,ayA.sy);ctx.lineTo(ayB.sx,ayB.sy);ctx.stroke();
+  ctx.strokeStyle='rgba(0,255,179,.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(ayA.sx,ayA.sy);ctx.lineTo(ayB.sx,ayB.sy);ctx.stroke();
+  ctx.font='700 '+fs+'px Space Grotesk,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(0,255,179,.8)';ctx.fillText('y',ayB.sx,ayB.sy-15);ctx.restore();
+  if(e>.02){
+    ctx.save();ctx.globalAlpha=e*.8;
+    var za=proj(0,0,0,T),zb=proj(0,0,WAVE_LEN,T);
+    ctx.strokeStyle='rgba(148,163,184,.3)';ctx.lineWidth=1.2;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(za.sx,za.sy);ctx.lineTo(zb.sx,zb.sy);ctx.stroke();ctx.setLineDash([]);
+    var zl=proj(0,0,WAVE_LEN+16,T);
+    ctx.fillStyle='rgba(148,163,184,.6)';ctx.font=Math.round(9*W/800)+'px Space Mono,monospace';
+    ctx.textAlign='left';ctx.fillText('time',zl.sx,zl.sy);ctx.restore();
   }
-  {
-    const ay1=proj0(0,-1.45,t),ay2=proj0(0,1.45,t);
-    ctx.strokeStyle='rgba(56,189,248,0.6)';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(ay1.sx,ay1.sy);ctx.lineTo(ay2.sx,ay2.sy);ctx.stroke();
-  }
-  // Z (time) axis
-  if(e>0.02){
-    ctx.save();ctx.globalAlpha=e;
-    ctx.strokeStyle='rgba(168,168,200,0.4)';ctx.lineWidth=1.2;
-    ctx.setLineDash([5,4]);
-    const za=project(0,0,0,t),zb=project(0,0,WAVE_LEN,t);
-    ctx.beginPath();ctx.moveTo(za.sx,za.sy);ctx.lineTo(zb.sx,zb.sy);ctx.stroke();
-    ctx.setLineDash([]);
-    const zl=project(0,0,WAVE_LEN+12,t);
-    ctx.font=`${Math.round(9*W/720)}px JetBrains Mono`;ctx.fillStyle='rgba(168,168,200,0.7)';
-    ctx.textAlign='left';ctx.fillText('time →',zl.sx,zl.sy);
-    ctx.restore();
-  }
-
-  // Axis labels
-  {
-    const fs=Math.round(11*W/720);
-    ctx.font=`700 ${fs}px JetBrains Mono`;
-    const xLbl=proj0(1.5,0,t);
-    ctx.fillStyle='rgba(251,146,60,0.9)';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('x',xLbl.sx,xLbl.sy);
-    const yLbl=proj0(0,1.5,t);
-    ctx.fillStyle='rgba(56,189,248,0.9)';
-    ctx.fillText('y',yLbl.sx,yLbl.sy);
-  }
-
-  // Tick marks ±1
-  ctx.strokeStyle='rgba(200,200,220,0.35)';ctx.lineWidth=1;
-  [-1,1].forEach(v=>{
-    const a=proj0(v,-0.05,t),b=proj0(v,0.05,t);
-    ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke();
-    const c=proj0(-0.05,v,t),d=proj0(0.05,v,t);
-    ctx.beginPath();ctx.moveTo(c.sx,c.sy);ctx.lineTo(d.sx,d.sy);ctx.stroke();
+  ctx.strokeStyle='rgba(200,200,220,.25)';ctx.lineWidth=1;
+  [-1,1].forEach(function(v){
+    var a=p0(v,-.06),b=p0(v,.06);ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke();
+    var c=p0(-.06,v),d=p0(.06,v);ctx.beginPath();ctx.moveTo(c.sx,c.sy);ctx.lineTo(d.sx,d.sy);ctx.stroke();
   });
 
-  // ── Wave histories (3D) ─────────────────────────────────────────
-  const N=waveHistory.length;
-  if(N>1&&e>0.02){
-    ctx.globalAlpha=Math.min(1,e*2.5);
+  var pO=p0(0,0),pTip=p0(cos,sin),pFoot=p0(cos,0),pSinP=p0(0,sin);
 
+  /* right triangle */
+  if(e<.9){
+    ctx.save();ctx.globalAlpha=(1-e)*.06;ctx.fillStyle='#818cf8';
+    ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pFoot.sx,pFoot.sy);ctx.lineTo(pTip.sx,pTip.sy);ctx.closePath();ctx.fill();ctx.restore();
     if(lights.x){
-      // sin wave
-      ctx.save();
-      ctx.strokeStyle=SIN_COL;ctx.lineWidth=2.5;
-      ctx.lineJoin='round';ctx.lineCap='round';
-      ctx.beginPath();
-      for(let i=0;i<N;i++){
-        const p=project(0,waveHistory[i].sin,i,t);
-        i===0?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);
-      }
-      ctx.stroke();
-      // curtain
-      ctx.strokeStyle='rgba(56,189,248,0.08)';ctx.lineWidth=1;
-      for(let i=0;i<N;i+=4){
-        const top=project(0,waveHistory[i].sin,i,t);
-        const bot=project(0,0,i,t);
-        ctx.beginPath();ctx.moveTo(top.sx,top.sy);ctx.lineTo(bot.sx,bot.sy);ctx.stroke();
-      }
-      ctx.restore();
+      ctx.save();ctx.globalAlpha=(1-e)*.4;ctx.strokeStyle=COSC;ctx.lineWidth=1.5;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pFoot.sx,pFoot.sy);ctx.stroke();ctx.restore();
     }
+    if(Math.abs(sin)>.07&&Math.abs(cos)>.07){
+      var sq=7*sc,sx2=Math.sign(cos),sy2=Math.sign(sin);
+      ctx.save();ctx.globalAlpha=(1-e)*.5;ctx.strokeStyle='rgba(255,255,255,.3)';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.moveTo(pFoot.sx,pFoot.sy-sy2*sq);ctx.lineTo(pFoot.sx-sx2*sq,pFoot.sy-sy2*sq);ctx.lineTo(pFoot.sx-sx2*sq,pFoot.sy);ctx.stroke();ctx.restore();
+    }
+  }
 
+  /* theta arc */
+  if(e<.88&&angle>Math.PI/90){
+    var arcR=R*.22;
+    ctx.save();ctx.globalAlpha=(1-e);
+    ctx.strokeStyle='rgba(167,139,250,.3)';ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(pO.sx,pO.sy,arcR,0,-angle,true);ctx.stroke();
+    ctx.strokeStyle='rgba(167,139,250,.85)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(pO.sx,pO.sy,arcR,0,-angle,true);ctx.stroke();
+    var mid2=-angle/2,lr=arcR+14*sc;
+    ctx.font='italic '+(Math.round(16*sc+10))+'px Georgia,serif';
+    ctx.fillStyle='rgba(167,139,250,.95)';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('θ',pO.sx+lr*Math.cos(mid2),pO.sy+lr*Math.sin(mid2));ctx.restore();
+  }
+
+  /* ================================================================
+     LAYER 3: AXIS SHADOWS + DROP-LINES + ANNOTATIONS
+     Drawn AFTER axes so they sit on top
+  ================================================================ */
+  if(fa>.03){
     if(lights.y){
-      // cos wave
-      ctx.save();
-      ctx.strokeStyle=COS_COL;ctx.lineWidth=2.5;
-      ctx.lineJoin='round';ctx.lineCap='round';
-      ctx.beginPath();
-      for(let i=0;i<N;i++){
-        const p=project(waveHistory[i].cos,0,i,t);
-        i===0?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);
-      }
-      ctx.stroke();
-      ctx.strokeStyle='rgba(251,146,60,0.08)';ctx.lineWidth=1;
-      for(let i=0;i<N;i+=4){
-        const top=project(waveHistory[i].cos,0,i,t);
-        const bot=project(0,0,i,t);
-        ctx.beginPath();ctx.moveTo(top.sx,top.sy);ctx.lineTo(bot.sx,bot.sy);ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // Ghost sticks — spiral through time
-    if(e>0.05){
-      const step=Math.max(1,Math.floor(N/22));
-      for(let i=step;i<N;i+=step){
-        const ga=(1-i/N)*0.45*e;
-        if(ga<0.01)continue;
-        const gc=waveHistory[i].cos, gs=waveHistory[i].sin;
-        const gO=project(0,0,i,t), gT=project(gc,gs,i,t);
-        ctx.save();
-        ctx.globalAlpha=ga;
-        ctx.strokeStyle=STICK_COL;ctx.lineWidth=2;ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(gO.sx,gO.sy);ctx.lineTo(gT.sx,gT.sy);ctx.stroke();
-        ctx.fillStyle=STICK_COL;
-        ctx.beginPath();ctx.arc(gT.sx,gT.sy,3,0,Math.PI*2);ctx.fill();
-        ctx.restore();
+      /* Thin drop-line showing geometry */
+      drawDropLine(tipSX,tipSY,sinSX,sinSY,SINC,fa);
+      drawRightAngle(sinSX,sinSY,false,SINC,fa,sc);
+      /* The actual shadow footprint on Y-axis */
+      drawAxisShadow(pO.sx,pO.sy,pSinP.sx,pSinP.sy,SINC,fa,sc);
+      /* Glowing shadow contact tip */
+      drawShadowTip(pSinP.sx,pSinP.sy,SINC,fa,sc);
+      /* Annotation */
+      if(Math.abs(sin)>.08&&fa>.5){
+        var midSY=(pO.sy+pSinP.sy)/2;
+        var annTxt='sin θ = '+sin.toFixed(3);
+        var pillMidX=cos>=0?(pSinP.sx-80*sc):(pSinP.sx+80*sc);
+        var arDir=cos>=0?'right':'left';
+        drawAnnotation(pillMidX,midSY,annTxt,SINC,fa*.9,sc,arDir);
       }
     }
+    if(lights.x){
+      drawDropLine(tipSX,tipSY,cosSX,cosSY,COSC,fa);
+      drawRightAngle(cosSX,cosSY,true,COSC,fa,sc);
+      drawAxisShadow(pO.sx,pO.sy,pFoot.sx,pFoot.sy,COSC,fa,sc);
+      drawShadowTip(pFoot.sx,pFoot.sy,COSC,fa,sc);
+      if(Math.abs(cos)>.08&&fa>.5){
+        var midCX=(pO.sx+pFoot.sx)/2;
+        var annTxtC='cos θ = '+cos.toFixed(3);
+        var pillMidY=sin>=0?(pFoot.sy+50*sc):(pFoot.sy-50*sc);
+        var arDirC=sin>=0?'up':'down';
+        drawAnnotation(midCX,pillMidY,annTxtC,COSC,fa*.9,sc,arDirC);
+      }
+    }
+  }
 
+  /* 3D axis dots */
+  if(e>.1){
+    ctx.save();ctx.globalAlpha=e;ctx.shadowBlur=14;
+    if(lights.y){var pp=proj(0,sin,0,T);ctx.fillStyle=SINC;ctx.shadowColor=SINC;ctx.beginPath();ctx.arc(pp.sx,pp.sy,6,0,Math.PI*2);ctx.fill();}
+    if(lights.x){var pp=proj(cos,0,0,T);ctx.fillStyle=COSC;ctx.shadowColor=COSC;ctx.beginPath();ctx.arc(pp.sx,pp.sy,6,0,Math.PI*2);ctx.fill();}
+    ctx.shadowBlur=0;ctx.restore();
+  }
+  if(e>.4&&N>10){
+    var mid=Math.floor(N*.4);ctx.globalAlpha=(e-.4)/.6;
+    ctx.font='700 '+Math.round(10*W/800)+'px Space Mono,monospace';ctx.textBaseline='middle';ctx.textAlign='left';
+    if(lights.y){var pp=proj(0,hist[mid].s,mid,T);ctx.fillStyle=SINC;ctx.fillText('sin θ',pp.sx+7,pp.sy);}
+    if(lights.x){var pp=proj(hist[mid].c,0,mid,T);ctx.fillStyle=COSC;ctx.fillText('cos θ',pp.sx+7,pp.sy);}
     ctx.globalAlpha=1;
   }
 
-  // ── Flashlights (2D, fade with mode) ───────────────────────────
-  const fa2d=1-e;
-  if(fa2d>0.03){
-    const rawSx=CX+cos*R, rawSy=CY-sin*R;
-    const rawShadowX=CX+cos*R; // shadow on X axis
-    const rawShadowY=CY-sin*R; // shadow on Y axis (x=0 line)
-    const xShadowSy=CY-sin*R;
-    const yShadowSx=CX+cos*R;
-
-    const xRightOn=lights.x&&cos>=0;
-    const xLeftOn =lights.x&&cos<0;
-    const yTopOn  =lights.y&&sin>=0;
-    const yBotOn  =lights.y&&sin<0;
-
-    // flashlight glow + dot
-    function fl(fx,fy,col,on){
-      ctx.save();
-      ctx.globalAlpha=fa2d*(on?.9:.25);
-      if(on){
-        const g=ctx.createRadialGradient(fx,fy,0,fx,fy,50);
-        g.addColorStop(0,col+'99');g.addColorStop(1,col+'00');
-        ctx.fillStyle=g;ctx.beginPath();ctx.arc(fx,fy,50,0,Math.PI*2);ctx.fill();
-      }
-      ctx.fillStyle=on?col:'#555566';
-      ctx.beginPath();ctx.arc(fx,fy,6,0,Math.PI*2);ctx.fill();
-      ctx.restore();
-    }
-
-    const m=18;
-    fl(W-m, xShadowSy,  COS_COL, xRightOn);
-    fl(m,   xShadowSy,  COS_COL, xLeftOn);
-    fl(yShadowSx, m,    SIN_COL, yTopOn);
-    fl(yShadowSx, H-m,  SIN_COL, yBotOn);
-
-    // Beams from flashlight to tip (dashed, thin)
-    const pTip=proj0(cos,sin,t);
-    ctx.save();
-    ctx.globalAlpha=fa2d*0.5;
-    ctx.setLineDash([5,5]);ctx.lineWidth=1;ctx.lineCap='round';
-    if(xRightOn){ ctx.strokeStyle=COS_COL; ctx.beginPath(); ctx.moveTo(W-m,xShadowSy); ctx.lineTo(pTip.sx,pTip.sy); ctx.stroke(); }
-    if(xLeftOn){  ctx.strokeStyle=COS_COL; ctx.beginPath(); ctx.moveTo(m,  xShadowSy); ctx.lineTo(pTip.sx,pTip.sy); ctx.stroke(); }
-    if(yTopOn){   ctx.strokeStyle=SIN_COL; ctx.beginPath(); ctx.moveTo(yShadowSx,m);    ctx.lineTo(pTip.sx,pTip.sy); ctx.stroke(); }
-    if(yBotOn){   ctx.strokeStyle=SIN_COL; ctx.beginPath(); ctx.moveTo(yShadowSx,H-m);  ctx.lineTo(pTip.sx,pTip.sy); ctx.stroke(); }
-    ctx.setLineDash([]);
+  /* triangle leg labels */
+  if(e<.82){
+    ctx.save();ctx.globalAlpha=(1-e)*.8;
+    ctx.font='700 '+(Math.round(10*sc+5))+'px Space Mono,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    if(lights.x&&Math.abs(cos)>.12){ctx.fillStyle=COSC;ctx.fillText('cos θ',(pO.sx+pFoot.sx)/2,(pO.sy+pFoot.sy)/2+(sin>=0?14:-14)*sc);}
+    if(lights.y&&Math.abs(sin)>.12){ctx.fillStyle=SINC;ctx.fillText('sin θ',(pFoot.sx+pTip.sx)/2+(cos>=0?19:-19)*sc,(pFoot.sy+pTip.sy)/2);}
     ctx.restore();
   }
 
-  // ── Right Triangle (2D, fade in/out) ───────────────────────────
-  const pO   = proj0(0,0,t);
-  const pTip = proj0(cos,sin,t);
-  const pFoot= proj0(cos,0,t);   // foot on X axis
-  const pSinP= proj0(0,sin,t);   // projection on Y axis
-
-  if(showTri&&e<0.92){
-    const ta=1-e;
-    ctx.save();
-    ctx.globalAlpha=ta*0.82;
-
-    // filled triangle (low opacity)
-    ctx.fillStyle='rgba(163,230,53,0.07)';
-    ctx.beginPath();
-    ctx.moveTo(pO.sx,pO.sy);
-    ctx.lineTo(pFoot.sx,pFoot.sy);
-    ctx.lineTo(pTip.sx,pTip.sy);
-    ctx.closePath();ctx.fill();
-
-    // triangle sides
-    ctx.lineCap='round';ctx.lineJoin='round';
-
-    // horizontal leg = cos
-    ctx.strokeStyle=COS_COL;ctx.lineWidth=2.5;
-    ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pFoot.sx,pFoot.sy);ctx.stroke();
-
-    // vertical leg = sin
-    ctx.strokeStyle=SIN_COL;ctx.lineWidth=2.5;
-    ctx.beginPath();ctx.moveTo(pFoot.sx,pFoot.sy);ctx.lineTo(pTip.sx,pTip.sy);ctx.stroke();
-
-    // hypotenuse = 1 (the stick, drawn separately below)
-
-    // right-angle box at foot
-    const sq=9*(W/720);
-    const dx=pFoot.sx-pO.sx, dy=pFoot.sy-pO.sy;
-    const len=Math.sqrt(dx*dx+dy*dy)||1;
-    const ux=dx/len,uy=dy/len;
-    // perpendicular
-    const vx=-uy,vy=ux;
-    // sign: point toward tip
-    const toTipY=pTip.sy-pFoot.sy;
-    const sign=toTipY<0?-1:1;
-    const sqPts=[
-      {x:pFoot.sx,y:pFoot.sy},
-      {x:pFoot.sx-ux*sq,y:pFoot.sy-uy*sq},
-      {x:pFoot.sx-ux*sq+sign*vx*sq,y:pFoot.sy-uy*sq+sign*vy*sq},
-      {x:pFoot.sx+sign*vx*sq,y:pFoot.sy+sign*vy*sq}
-    ];
-    ctx.strokeStyle='rgba(255,255,255,0.4)';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(sqPts[0].x,sqPts[0].y);
-    sqPts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));
-    ctx.closePath();ctx.stroke();
-
-    ctx.restore();
-
-    // Triangle leg labels
-    ctx.save();
-    ctx.globalAlpha=ta*0.9;
-    ctx.font=`bold ${Math.round(11*W/720)}px Lora,serif`;
-    ctx.textAlign='center';ctx.textBaseline='middle';
-
-    // cos label along horizontal leg
-    const mx=(pO.sx+pFoot.sx)/2, my=(pO.sy+pFoot.sy)/2;
-    ctx.fillStyle=COS_COL;
-    ctx.fillText('cos θ', mx, my+14*(W/720));
-
-    // sin label along vertical leg
-    const sx2=(pFoot.sx+pTip.sx)/2, sy2=(pFoot.sy+pTip.sy)/2;
-    ctx.fillStyle=SIN_COL;
-    ctx.fillText('sin θ', sx2+(cos>0?14:-14)*(W/720), sy2);
-
-    ctx.restore();
-  }
-
-  // ── Projection beams (tip → shadow on axis) ─────────────────────
-  // These are the KEY visual: the light beam from tip, perpendicular to axis
-  if(e<0.95){
-    const fa=1-e;
-    ctx.save();
-
-    if(lights.x){
-      // X-axis flashlights → sin shadow on Y axis
-      // beam: horizontal from tip to Y-axis
-      ctx.globalAlpha=fa*0.7;
-      ctx.strokeStyle=SIN_COL;ctx.lineWidth=3;ctx.lineCap='round';
-      ctx.setLineDash([7,5]);
-      ctx.beginPath();ctx.moveTo(pTip.sx,pTip.sy);ctx.lineTo(pSinP.sx,pSinP.sy);ctx.stroke();
-      ctx.setLineDash([]);
-    }
+  /* ---- STICK — drawn last so it's always on top ---- */
+  /* Cast shadow of the stick itself (dark smear behind stick) */
+  if(fa>.05){
+    ctx.save();ctx.globalAlpha=fa*.3;
     if(lights.y){
-      // Y-axis flashlights → cos shadow on X axis
-      // beam: vertical from tip to X-axis
-      ctx.globalAlpha=fa*0.7;
-      ctx.strokeStyle=COS_COL;ctx.lineWidth=3;ctx.lineCap='round';
-      ctx.setLineDash([7,5]);
-      ctx.beginPath();ctx.moveTo(pTip.sx,pTip.sy);ctx.lineTo(pFoot.sx,pFoot.sy);ctx.stroke();
-      ctx.setLineDash([]);
+      /* Shadow of stick on the background — horizontal light pushes stick shadow left/right */
+      var sx0=pO.sx+(cos>=0?2:-2)*sc,sy0=pO.sy+3*sc;
+      var sx1=tipSX+(cos>=0?4:-4)*sc,sy1=tipSY+3*sc;
+      ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.lineCap='round';ctx.filter='blur(3px)';
+      ctx.beginPath();ctx.moveTo(sx0,sy0);ctx.lineTo(sx1,sy1);ctx.stroke();ctx.filter='none';
     }
-
     ctx.restore();
   }
-
-  // ── SHADOWS on axes (the main educational element) ─────────────
-  if(e<0.95){
-    const fa=1-e;
-
-    // sin shadow on Y axis  (origin → pSinP)
-    if(lights.x){
-      ctx.save();
-
-      // shadow glow flash
-      const flash=sinFlash;
-      if(flash>0){
-        ctx.globalAlpha=flash*fa*0.6;
-        ctx.strokeStyle=SIN_COL;ctx.lineWidth=14;ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pSinP.sx,pSinP.sy);ctx.stroke();
-      }
-
-      // main shadow line
-      ctx.globalAlpha=fa;
-      ctx.strokeStyle='#ffffff';ctx.lineWidth=6;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pSinP.sx,pSinP.sy);ctx.stroke();
-      ctx.strokeStyle=SIN_COL;ctx.lineWidth=3.5;
-      ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pSinP.sx,pSinP.sy);ctx.stroke();
-
-      // tick at shadow end
-      const tk=10*(W/720);
-      ctx.strokeStyle='#fff';ctx.lineWidth=3.5;
-      ctx.beginPath();ctx.moveTo(pSinP.sx-tk,pSinP.sy);ctx.lineTo(pSinP.sx+tk,pSinP.sy);ctx.stroke();
-      ctx.strokeStyle=SIN_COL;ctx.lineWidth=2;
-      ctx.beginPath();ctx.moveTo(pSinP.sx-tk,pSinP.sy);ctx.lineTo(pSinP.sx+tk,pSinP.sy);ctx.stroke();
-
-      // label
-      ctx.globalAlpha=fa*0.95;
-      ctx.font=`bold ${Math.round(11*W/720)}px JetBrains Mono`;
-      ctx.fillStyle='#ffffff';
-      ctx.textAlign=cos>0?'left':'right';ctx.textBaseline='middle';
-      const labelX=pSinP.sx+(cos>0?12:-12)*(W/720);
-      ctx.fillText('sin θ = '+sin.toFixed(3), labelX, pSinP.sy+(sin>0.05?-12:12)*(W/720));
-
-      ctx.restore();
-    }
-
-    // cos shadow on X axis (origin → pFoot)
-    if(lights.y){
-      ctx.save();
-
-      const flash=cosFlash;
-      if(flash>0){
-        ctx.globalAlpha=flash*fa*0.6;
-        ctx.strokeStyle=COS_COL;ctx.lineWidth=14;ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pFoot.sx,pFoot.sy);ctx.stroke();
-      }
-
-      ctx.globalAlpha=fa;
-      ctx.strokeStyle='#ffffff';ctx.lineWidth=6;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pFoot.sx,pFoot.sy);ctx.stroke();
-      ctx.strokeStyle=COS_COL;ctx.lineWidth=3.5;
-      ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pFoot.sx,pFoot.sy);ctx.stroke();
-
-      const tk=10*(W/720);
-      ctx.strokeStyle='#fff';ctx.lineWidth=3.5;
-      ctx.beginPath();ctx.moveTo(pFoot.sx,pFoot.sy-tk);ctx.lineTo(pFoot.sx,pFoot.sy+tk);ctx.stroke();
-      ctx.strokeStyle=COS_COL;ctx.lineWidth=2;
-      ctx.beginPath();ctx.moveTo(pFoot.sx,pFoot.sy-tk);ctx.lineTo(pFoot.sx,pFoot.sy+tk);ctx.stroke();
-
-      ctx.globalAlpha=fa*0.95;
-      ctx.font=`bold ${Math.round(11*W/720)}px JetBrains Mono`;
-      ctx.fillStyle='#ffffff';
-      ctx.textAlign='center';ctx.textBaseline=sin>0?'bottom':'top';
-      const labelY=pFoot.sy+(sin>0?-12:12)*(W/720);
-      ctx.fillText('cos θ = '+cos.toFixed(3), pFoot.sx, labelY);
-
-      ctx.restore();
-    }
-  }
-
-  // ── Current stick ────────────────────────────────────────────────
-  ctx.save();
-  ctx.strokeStyle=STICK_COL;ctx.lineWidth=3;ctx.lineCap='round';
-  ctx.shadowColor='rgba(251,191,36,0.6)';ctx.shadowBlur=10;
+  /* Stick glow halo */
+  ctx.save();ctx.strokeStyle=STKC+'22';ctx.lineWidth=14;ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pTip.sx,pTip.sy);ctx.stroke();
-  ctx.restore();
-
-  // tip dot
-  ctx.save();
-  ctx.fillStyle=STICK_COL;
-  ctx.shadowColor='rgba(251,191,36,0.8)';ctx.shadowBlur=14;
+  /* Stick body */
+  ctx.strokeStyle=STKC+'55';ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pTip.sx,pTip.sy);ctx.stroke();
+  ctx.strokeStyle=STKC;ctx.lineWidth=2.5;ctx.shadowColor='rgba(255,229,102,.8)';ctx.shadowBlur=10;
+  ctx.beginPath();ctx.moveTo(pO.sx,pO.sy);ctx.lineTo(pTip.sx,pTip.sy);ctx.stroke();ctx.restore();
+  /* Tip sphere */
+  ctx.save();ctx.fillStyle=STKC;ctx.shadowColor=STKC;ctx.shadowBlur=24;
   ctx.beginPath();ctx.arc(pTip.sx,pTip.sy,7,0,Math.PI*2);ctx.fill();
-  ctx.restore();
-
-  // origin dot
-  ctx.fillStyle='rgba(255,255,255,0.7)';
-  ctx.beginPath();ctx.arc(pO.sx,pO.sy,4,0,Math.PI*2);ctx.fill();
-
-  // ── θ arc and label (2D) ─────────────────────────────────────────
-  if(e<0.92){
-    const fa=1-e;
-    ctx.save();
-    ctx.globalAlpha=fa;
-    ctx.strokeStyle='rgba(196,181,253,0.7)';ctx.lineWidth=1.5;
-    const arcR=R*0.22;
-    ctx.beginPath();ctx.arc(pO.sx,pO.sy,arcR,0,-angle,angle>0);ctx.stroke();
-    const midA=-angle/2;
-    ctx.font=`bold ${Math.round(16*W/720)}px Lora,serif`;
-    ctx.fillStyle='rgba(196,181,253,0.95)';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('θ',pO.sx+(arcR+14)*Math.cos(midA),pO.sy+(arcR+14)*Math.sin(midA));
-    ctx.restore();
-  }
-
-  // ── 3D dots on waves ─────────────────────────────────────────────
-  if(e>0.1){
-    ctx.globalAlpha=e;
-    if(lights.x){
-      const p=project(0,sin,0,t);
-      ctx.fillStyle=SIN_COL;ctx.shadowColor=SIN_COL;ctx.shadowBlur=10;
-      ctx.beginPath();ctx.arc(p.sx,p.sy,5,0,Math.PI*2);ctx.fill();
-    }
-    if(lights.y){
-      const p=project(cos,0,0,t);
-      ctx.fillStyle=COS_COL;ctx.shadowColor=COS_COL;ctx.shadowBlur=10;
-      ctx.beginPath();ctx.arc(p.sx,p.sy,5,0,Math.PI*2);ctx.fill();
-    }
-    ctx.shadowBlur=0;ctx.globalAlpha=1;
-  }
-
-  // ── 3D wave labels ────────────────────────────────────────────────
-  if(e>0.45&&N>10){
-    ctx.globalAlpha=(e-0.45)/0.55;
-    const mid=Math.floor(N*0.4);
-    ctx.font=`bold ${Math.round(10*W/720)}px JetBrains Mono`;
-    if(lights.x){
-      const p=project(0,waveHistory[mid].sin,mid,t);
-      ctx.fillStyle=SIN_COL;ctx.textAlign='left';ctx.textBaseline='middle';
-      ctx.fillText('sin θ',p.sx+6,p.sy);
-    }
-    if(lights.y){
-      const p=project(waveHistory[mid].cos,0,mid,t);
-      ctx.fillStyle=COS_COL;ctx.textAlign='left';ctx.textBaseline='middle';
-      ctx.fillText('cos θ',p.sx+6,p.sy);
-    }
-    ctx.globalAlpha=1;
-  }
+  ctx.shadowBlur=0;ctx.fillStyle='#fff8e1';ctx.beginPath();ctx.arc(pTip.sx,pTip.sy,3,0,Math.PI*2);ctx.fill();ctx.restore();
+  /* Center pin */
+  ctx.save();ctx.fillStyle='rgba(255,255,255,.9)';ctx.shadowColor='#fff';ctx.shadowBlur=8;
+  ctx.beginPath();ctx.arc(pO.sx,pO.sy,4,0,Math.PI*2);ctx.fill();ctx.restore();
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// HISTORY + LOOP
-// ═══════════════════════════════════════════════════════════════════
-function pushHistory(c,s){
-  waveHistory.unshift({cos:c,sin:s});
-  if(waveHistory.length>WAVE_LEN)waveHistory.pop();
-}
-
-// pre-fill one full revolution
-for(let i=WAVE_LEN-1;i>=0;i--){
-  const a=angle+i*(Math.PI*2/WAVE_LEN);
-  waveHistory.push({cos:Math.cos(a),sin:Math.sin(a)});
-}
-
-let prevSin=Math.sin(angle), prevCos=Math.cos(angle);
-const TRANS_SPEED=1.6;
-const FLASH_DECAY=3.5; // per second
-
-function drawFrame(ts){
-  if(lastTime===null)lastTime=ts;
-  const dt=Math.min((ts-lastTime)/1000,.05);
-  lastTime=ts;
-
+function push(c,s){hist.unshift({c:c,s:s});if(hist.length>WAVE_LEN)hist.pop();}
+for(var i=WAVE_LEN-1;i>=0;i--){var a=angle+i*(Math.PI*2/WAVE_LEN);hist.push({c:Math.cos(a),s:Math.sin(a)});}
+var TSPD=1.6;
+function frame(ts){
+  if(last===null)last=ts;
+  var dt=Math.min((ts-last)/1000,.05);last=ts;
   if(motion!==0){
     angle-=motion*speed*dt*1.2;
     angle=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
-    updateDisplay();
-    const c=Math.cos(angle),s=Math.sin(angle);
-    pushHistory(c,s);
-
-    // trigger flash when shadow changes significantly
-    if(Math.abs(s-prevSin)>0.01) sinFlash=1;
-    if(Math.abs(c-prevCos)>0.01) cosFlash=1;
-    prevSin=s; prevCos=c;
+    updateUI();push(Math.cos(angle),Math.sin(angle));
   }
-
-  // decay flashes
-  if(sinFlash>0) sinFlash=Math.max(0,sinFlash-dt*FLASH_DECAY);
-  if(cosFlash>0) cosFlash=Math.max(0,cosFlash-dt*FLASH_DECAY);
-
-  if(transitioning){
-    transition+=transDir*dt/TRANS_SPEED;
-    if(transition>=1){transition=1;transitioning=false;}
-    if(transition<=0){transition=0;transitioning=false;}
-  }
-
-  drawScene(transition);
-  requestAnimationFrame(drawFrame);
+  if(tGo){T+=tDir*dt/TSPD;if(T>=1){T=1;tGo=false;}if(T<=0){T=0;tGo=false;}}
+  draw();requestAnimationFrame(frame);
 }
-
-updateDisplay();
-requestAnimationFrame(drawFrame);
+updateUI();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
