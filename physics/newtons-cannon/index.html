@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Newton's Cannon</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Space+Mono:wght@400;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --ink: #1a1410; --rust: #c0392b; --gold: #d4a017; }
+
+  body { background: var(--ink); color: #f2e8d5; font-family: 'Libre Baskerville', serif; min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; overflow-y: auto; }
+  header { text-align: center; padding: 14px 20px 8px; width: 100%; }
+  header h1 { font-size: clamp(1rem,4vw,1.6rem); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--gold); text-shadow:0 0 30px rgba(212,160,23,.4); }
+  header p { font-family:'Space Mono',monospace; font-size:.62rem; color:#9ab; margin-top:3px; letter-spacing:.05em; }
+
+  #canvas-wrap { width:100%; max-width:700px; padding:0 10px; }
+  canvas { display:block; border-radius:8px; border:1px solid rgba(212,160,23,.2); box-shadow:0 0 40px rgba(0,0,0,.8); width:100%; height:auto; }
+
+  #controls { width:100%; max-width:700px; padding:14px 10px 10px; font-family:'Space Mono',monospace; font-size:.68rem; color:#f2e8d5; }
+  #controls h2 { font-family:'Libre Baskerville',serif; font-size:.75rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); border-bottom:1px solid rgba(212,160,23,.25); padding-bottom:6px; margin-bottom:12px; }
+
+  #sliders-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:12px; align-items:end; }
+  .ctrl-label { display:flex; justify-content:space-between; margin-bottom:5px; color:#bbb; font-size:.62rem; min-height:2.4em; align-items:flex-end; }
+  .ctrl-label span { color:var(--gold); font-weight:700; white-space:nowrap; }
+  input[type=range] { width:100%; -webkit-appearance:none; height:4px; background:rgba(212,160,23,.2); border-radius:2px; outline:none; cursor:pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--gold); cursor:pointer; box-shadow:0 0 6px rgba(212,160,23,.6); }
+
+  #btns-row  { display:grid; grid-template-columns:2fr 1fr 1fr 1fr 1fr; gap:8px; margin-bottom:8px; }
+  #btns-row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+
+  .btn { padding:11px 6px; background:transparent; border:1px solid var(--gold); color:var(--gold); font-family:'Space Mono',monospace; font-size:.62rem; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; border-radius:4px; transition:background .2s,color .2s; }
+  .btn:hover { background:var(--gold); color:var(--ink); }
+  .btn:active { transform:scale(.97); }
+  .btn.fire { background:rgba(192,57,43,.15); border-color:var(--rust); color:#e74c3c; font-size:.68rem; }
+  .btn.fire:hover { background:var(--rust); color:#fff; }
+  .btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+  .btn.lit { background:rgba(212,160,23,.2); }
+  .btn.apple-btn { border-color:#a8e063; color:#a8e063; background:rgba(168,224,99,.08); }
+  .btn.apple-btn:hover,.btn.apple-btn.lit { background:rgba(168,224,99,.25); color:#a8e063; }
+  .btn.moon-btn  { border-color:#dfe6e9; color:#dfe6e9; background:rgba(223,230,233,.08); }
+  .btn.moon-btn:hover,.btn.moon-btn.lit  { background:rgba(223,230,233,.25); color:#dfe6e9; }
+
+  #legend { display:flex; flex-wrap:wrap; gap:10px 18px; border-top:1px solid rgba(212,160,23,.15); padding-top:10px; margin-bottom:10px; }
+  .leg-row { display:flex; align-items:center; gap:6px; color:#aaa; font-size:.6rem; }
+  .leg-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+  /* Energy bars */
+  #energy-panel { width:100%; max-width:700px; padding:0 10px 6px; font-family:'Space Mono',monospace; }
+  #energy-panel h3 { font-size:.62rem; color:var(--gold); letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
+  .e-row { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+  .e-label { font-size:.58rem; color:#aaa; width:80px; flex-shrink:0; }
+  .e-track { flex:1; height:8px; background:rgba(255,255,255,.06); border-radius:4px; overflow:hidden; }
+  .e-fill { height:100%; border-radius:4px; transition:width .08s linear; }
+  .e-val { font-size:.55rem; color:#888; width:38px; text-align:right; flex-shrink:0; }
+  #e-kinetic   .e-fill { background:linear-gradient(90deg,#e74c3c,#f39c12); }
+  #e-potential .e-fill { background:linear-gradient(90deg,#3498db,#2ecc71); }
+  #e-total     .e-fill { background:rgba(212,160,23,.6); }
+
+  /* Challenges panel */
+  #challenges { width:100%; max-width:700px; padding:0 10px 10px; font-family:'Space Mono',monospace; }
+  #challenges h3 { font-size:.62rem; color:var(--gold); letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
+  .challenge { display:flex; align-items:center; gap:10px; padding:8px 10px; margin-bottom:6px; border-radius:6px; border:1px solid rgba(212,160,23,.15); background:rgba(212,160,23,.04); font-size:.58rem; color:#bbb; transition:border-color .3s, background .3s; }
+  .challenge.done { border-color:#2ecc71; background:rgba(46,204,113,.08); color:#2ecc71; }
+  .challenge.active { border-color:var(--gold); background:rgba(212,160,23,.1); color:#f2e8d5; }
+  .ch-icon { font-size:1rem; flex-shrink:0; }
+  .ch-text { flex:1; line-height:1.4; }
+  .ch-badge { font-size:.65rem; font-weight:700; flex-shrink:0; }
+
+  #info-bar { font-family:'Space Mono',monospace; font-size:.58rem; color:#8ab; text-align:center; padding:4px 16px 14px; letter-spacing:.04em; max-width:700px; line-height:1.5; min-height:2em; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Newton's Mountain Cannon</h1>
+  <p>Thought experiment · Principia Mathematica · 1687</p>
+  <p style="margin-top:6px;font-size:.58rem;color:rgba(212,160,23,.55);font-family:'Space Mono',monospace;letter-spacing:.06em;">Designed by: Onais Madkhali</p>
+</header>
+
+<div id="canvas-wrap">
+  <canvas id="c" width="700" height="520"></canvas>
+</div>
+
+<div id="controls">
+  <h2>Parameters</h2>
+  <div id="sliders-row">
+    <div>
+      <div class="ctrl-label">Launch Speed <span id="spd-val">7.9</span> km/s</div>
+      <input type="range" id="spd" min="1" max="13" step="0.1" value="7.9">
+    </div>
+    <div>
+      <div class="ctrl-label">Zoom <span id="zoom-val">1×</span></div>
+      <input type="range" id="zoom" min="0" max="4" step="1" value="0">
+    </div>
+    <div>
+      <div class="ctrl-label">Drag <span id="drag-val">Off</span></div>
+      <input type="range" id="drag" min="0" max="1" step="1" value="0">
+    </div>
+  </div>
+  <div id="btns-row">
+    <button class="btn fire" id="fire-btn">🔥 Fire Cannon</button>
+    <button class="btn" id="clear-btn">Clear</button>
+    <button class="btn lit"  id="speed-btn">Speed 1×</button>
+    <button class="btn" id="repeat-btn">🔁 Off</button>
+    <button class="btn" id="all-btn">All Orbits</button>
+  </div>
+  <div id="btns-row2">
+    <button class="btn apple-btn" id="apple-btn">🍎 Drop Apple</button>
+    <button class="btn moon-btn"  id="moon-btn" >🌕 Orbit Moon</button>
+  </div>
+  <div id="legend">
+    <div class="leg-row"><div class="leg-dot" style="background:#e74c3c"></div>Sub-orbital</div>
+    <div class="leg-row"><div class="leg-dot" style="background:#f39c12"></div>Circular</div>
+    <div class="leg-row"><div class="leg-dot" style="background:#2ecc71"></div>Elliptical</div>
+    <div class="leg-row"><div class="leg-dot" style="background:#3498db"></div>Escape</div>
+  </div>
+</div>
+
+<div id="energy-panel">
+  <h3>⚡ Live Energy</h3>
+  <div class="e-row" id="e-kinetic">
+    <div class="e-label">Kinetic ⚡</div>
+    <div class="e-track"><div class="e-fill" id="ke-fill" style="width:0%"></div></div>
+    <div class="e-val" id="ke-val">—</div>
+  </div>
+  <div class="e-row" id="e-potential">
+    <div class="e-label">Potential 🌑</div>
+    <div class="e-track"><div class="e-fill" id="pe-fill" style="width:0%"></div></div>
+    <div class="e-val" id="pe-val">—</div>
+  </div>
+  <div class="e-row" id="e-total">
+    <div class="e-label">Total 🔒</div>
+    <div class="e-track"><div class="e-fill" id="te-fill" style="width:50%"></div></div>
+    <div class="e-val" id="te-val">—</div>
+  </div>
+</div>
+
+<!-- Guided Challenges -->
+<div id="challenges">
+  <h3>🎯 Challenges</h3>
+  <div class="challenge active" id="ch-0">
+    <div class="ch-icon">1️⃣</div>
+    <div class="ch-text">Find the speed for a <strong>circular orbit</strong> (the path should form a perfect circle)</div>
+    <div class="ch-badge" id="ch-0-badge">—</div>
+  </div>
+  <div class="challenge" id="ch-1">
+    <div class="ch-icon">2️⃣</div>
+    <div class="ch-text">Launch an <strong>elliptical orbit</strong> — find a speed between circular and escape</div>
+    <div class="ch-badge" id="ch-1-badge">—</div>
+  </div>
+  <div class="challenge" id="ch-2">
+    <div class="ch-icon">3️⃣</div>
+    <div class="ch-text">Reach <strong>escape velocity</strong> — fire the cannonball so it never comes back!</div>
+    <div class="ch-badge" id="ch-2-badge">—</div>
+  </div>
+  <div class="challenge" id="ch-3">
+    <div class="ch-icon">4️⃣</div>
+    <div class="ch-text">Watch the <strong>apple & moon</strong> together — press both buttons at once</div>
+    <div class="ch-badge" id="ch-3-badge">—</div>
+  </div>
+</div>
+
+<div id="info-bar"></div>
+
+<script>
+// ── Canvas ─────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+const W = 700, H = 520;
+
+// ── Layout constants ───────────────────────────────────────────────────────
+const CX = W/2, CY = H/2 + 20;
+const EARTH_R    = 110;
+const MTN_H      = 28;
+const BARREL_LEN = 20;
+
+const MOUTH_PX = BARREL_LEN / 2;
+const MOUTH_PY = EARTH_R + MTN_H;
+const MOUTH_R  = Math.hypot(MOUTH_PX, MOUTH_PY);
+
+const TVX =  MOUTH_PY / MOUTH_R;
+const TVY = -MOUTH_PX / MOUTH_R;
+
+// ── Physics ────────────────────────────────────────────────────────────────
+const V_CIRC_PX = 1.0;
+const KM_TO_PX  = V_CIRC_PX / 7.905;
+const GM_PX     = V_CIRC_PX * V_CIRC_PX * MOUTH_R;
+const V_ESC_PX  = V_CIRC_PX * Math.SQRT2;
+const DT        = 1;
+
+const REAL_PERIOD_S = 2 * Math.PI * Math.sqrt(Math.pow(6.371e6 + 200000, 3) / 3.986e14);
+const SECS_PER_TICK = REAL_PERIOD_S / (2 * Math.PI * MOUTH_R);
+
+// Real-world speed reference labels
+const SPEED_REFS = [
+  { v: 7.66,  label: '≈ ISS speed' },
+  { v: 7.905, label: '≈ Circular orbit' },
+  { v: 11.18, label: '≈ Escape velocity' },
+  { v: 3.0,   label: '≈ Ballistic missile' },
+];
+
+// ── Zoom / Speed ───────────────────────────────────────────────────────────
+const ZOOM_SCALES = [1, 0.5, 0.25, 0.12, 0.06];
+const ZOOM_LABELS = ['1×','2×','4×','8×','16×'];
+let zoomIdx = 0;
+
+const SPEED_STEPS  = [1, 5, 25];
+const SPEED_LABELS = ['1×','5×','25×'];
+let speedIdx = 0;
+
+const COLORS = { suborbital:'#e74c3c', circular:'#f39c12', elliptical:'#2ecc71', escape:'#3498db' };
+
+// ── Stars ──────────────────────────────────────────────────────────────────
+const stars = Array.from({length:200}, () => ({
+  x: Math.random()*W, y: Math.random()*H,
+  r: Math.random()*1.2+0.2, a: Math.random()*0.6+0.2
+}));
+
+// ── State ──────────────────────────────────────────────────────────────────
+let ball  = null;
+let apple = null;
+let moon  = null;
+let pastTrails = [];
+let orbitStats = null;
+let animId = null;
+let repeatOn  = false;
+let moonActive = false;
+let insightTimer = 0;
+let insightMsg   = '';
+
+// Challenges state
+const chDone = [false, false, false, false];
+
+// ── UI refs ────────────────────────────────────────────────────────────────
+const spdSlider  = document.getElementById('spd');
+const zoomSlider = document.getElementById('zoom');
+const dragSlider = document.getElementById('drag');
+const spdVal     = document.getElementById('spd-val');
+const zoomVal    = document.getElementById('zoom-val');
+const dragVal    = document.getElementById('drag-val');
+const infoBar    = document.getElementById('info-bar');
+const fireBtn    = document.getElementById('fire-btn');
+const speedBtn   = document.getElementById('speed-btn');
+const repeatBtn  = document.getElementById('repeat-btn');
+const keFill     = document.getElementById('ke-fill');
+const peFill     = document.getElementById('pe-fill');
+const teFill     = document.getElementById('te-fill');
+const keVal      = document.getElementById('ke-val');
+const peVal      = document.getElementById('pe-val');
+const teVal      = document.getElementById('te-val');
+
+// ── Events ─────────────────────────────────────────────────────────────────
+spdSlider.addEventListener('input', () => {
+  spdVal.textContent = (+spdSlider.value).toFixed(1);
+  if (!animId) drawScene();
+});
+zoomSlider.addEventListener('input', () => {
+  zoomIdx = +zoomSlider.value;
+  zoomVal.textContent = ZOOM_LABELS[zoomIdx];
+  drawScene();
+});
+dragSlider.addEventListener('input', () => {
+  dragVal.textContent = +dragSlider.value ? 'On' : 'Off';
+});
+speedBtn.addEventListener('click', () => {
+  speedIdx = (speedIdx+1) % SPEED_STEPS.length;
+  speedBtn.textContent = `Speed ${SPEED_LABELS[speedIdx]}`;
+});
+repeatBtn.addEventListener('click', () => {
+  repeatOn = !repeatOn;
+  repeatBtn.textContent = repeatOn ? '🔁 On' : '🔁 Off';
+  repeatBtn.classList.toggle('lit', repeatOn);
+});
+document.getElementById('fire-btn').addEventListener('click', fireCannon);
+document.getElementById('clear-btn').addEventListener('click', clearAll);
+document.getElementById('all-btn').addEventListener('click', showAllOrbits);
+document.getElementById('apple-btn').addEventListener('click', launchApple);
+document.getElementById('moon-btn').addEventListener('click', launchMoon);
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function toCanvas(px, py) {
+  const s = ZOOM_SCALES[zoomIdx];
+  return { x: CX+px*s, y: CY-py*s };
+}
+function classify(v) {
+  const r = v / V_CIRC_PX;
+  if (r < 0.95)             return 'suborbital';
+  if (r < 1.05)             return 'circular';
+  if (r < Math.SQRT2*1.01) return 'elliptical';
+  return 'escape';
+}
+function stopAnim() { if (animId) { cancelAnimationFrame(animId); animId=null; } }
+function ensureAnim() { if (!animId) animId = requestAnimationFrame(animLoop); }
+
+// ── Challenges ─────────────────────────────────────────────────────────────
+function completeChallenge(idx) {
+  if (chDone[idx]) return;
+  chDone[idx] = true;
+  const el = document.getElementById(`ch-${idx}`);
+  const badge = document.getElementById(`ch-${idx}-badge`);
+  el.classList.remove('active'); el.classList.add('done');
+  badge.textContent = '✓';
+  // Activate next challenge
+  if (idx + 1 < 4 && !chDone[idx+1]) {
+    document.getElementById(`ch-${idx+1}`).classList.add('active');
+  }
+}
+function checkChallenges(type) {
+  if (type === 'circular')   completeChallenge(0);
+  if (type === 'elliptical') completeChallenge(1);
+  if (type === 'escape')     completeChallenge(2);
+}
+function checkAppleMoonChallenge() {
+  if (apple && !apple.done && moonActive) completeChallenge(3);
+}
+
+// ── Energy bars ────────────────────────────────────────────────────────────
+function updateEnergyBars() {
+  if (!ball) return;
+  const v2 = ball.vx*ball.vx + ball.vy*ball.vy;
+  const r  = Math.hypot(ball.rx, ball.ry);
+  const KE =  0.5 * v2;
+  const PE = -GM_PX / r;
+  const TE =  KE + PE;
+  const maxKE = 0.5 * V_ESC_PX * V_ESC_PX * 1.2;
+  const minPE = -GM_PX / EARTH_R;
+  keFill.style.width = Math.min(100, KE/maxKE*100).toFixed(1) + '%';
+  peFill.style.width = Math.min(100, (PE-minPE)/(0-minPE)*100).toFixed(1) + '%';
+  teFill.style.width = Math.min(100, Math.max(0,(TE-minPE)/(0-minPE)*100)).toFixed(1) + '%';
+  const KE0 = 0.5 * V_CIRC_PX * V_CIRC_PX;
+  keVal.textContent = (KE/KE0).toFixed(2);
+  peVal.textContent = (PE/KE0).toFixed(2);
+  teVal.textContent = (TE/KE0).toFixed(2);
+}
+function resetEnergyBars() {
+  keFill.style.width='0%'; peFill.style.width='0%'; teFill.style.width='50%';
+  keVal.textContent='—'; peVal.textContent='—'; teVal.textContent='—';
+}
+
+// ── Draw Earth ─────────────────────────────────────────────────────────────
+function drawEarth(s) {
+  const er = EARTH_R * s;
+  const glow = ctx.createRadialGradient(CX,CY,er*.5,CX,CY,er*1.8);
+  glow.addColorStop(0,'rgba(30,80,160,0)'); glow.addColorStop(.6,'rgba(20,60,120,.08)'); glow.addColorStop(1,'rgba(10,30,80,0)');
+  ctx.fillStyle=glow; ctx.fillRect(0,0,W,H);
+
+  const eg = ctx.createRadialGradient(CX-er*.18,CY-er*.18,er*.05,CX,CY,er);
+  eg.addColorStop(0,'#2e6fad'); eg.addColorStop(.4,'#1a4e8a'); eg.addColorStop(.7,'#1a7a3c'); eg.addColorStop(1,'#0d2640');
+  ctx.beginPath(); ctx.arc(CX,CY,er,0,Math.PI*2); ctx.fillStyle=eg; ctx.fill();
+  ctx.strokeStyle='rgba(100,160,255,.3)'; ctx.lineWidth=Math.max(.5,1.5*s); ctx.stroke();
+
+  const atm = ctx.createRadialGradient(CX,CY,er,CX,CY,er+18*s);
+  atm.addColorStop(0,'rgba(100,180,255,.18)'); atm.addColorStop(1,'rgba(100,180,255,0)');
+  ctx.beginPath(); ctx.arc(CX,CY,er+18*s,0,Math.PI*2); ctx.fillStyle=atm; ctx.fill();
+
+  if (er > 20) {
+    const mh=MTN_H*s, bl=BARREL_LEN*s;
+    ctx.save(); ctx.translate(CX, CY-er);
+    ctx.beginPath(); ctx.moveTo(-14*s,0); ctx.lineTo(0,-mh); ctx.lineTo(14*s,0); ctx.closePath();
+    ctx.fillStyle='#6b7c6e'; ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.15)'; ctx.lineWidth=.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5*s,-mh*.57); ctx.lineTo(0,-mh); ctx.lineTo(5*s,-mh*.57); ctx.closePath();
+    ctx.fillStyle='rgba(255,255,255,.75)'; ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.translate(CX, CY-er-mh);
+    ctx.beginPath(); ctx.roundRect(-bl/2,-4*s,bl,8*s,2*s);
+    ctx.fillStyle='#5a3e2b'; ctx.fill(); ctx.strokeStyle='#8b6f4e'; ctx.lineWidth=Math.max(.5,s); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawBg() {
+  const s = ZOOM_SCALES[zoomIdx];
+  const sky = ctx.createRadialGradient(CX,CY,EARTH_R*s*.9,CX,CY,W*.9);
+  sky.addColorStop(0,'#0d1f3c'); sky.addColorStop(.4,'#050e1f'); sky.addColorStop(1,'#020810');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+  stars.forEach(st => { ctx.beginPath(); ctx.arc(st.x,st.y,st.r,0,Math.PI*2); ctx.fillStyle=`rgba(220,230,255,${st.a})`; ctx.fill(); });
+  [1.5,2.0,3.0].forEach((m,i) => {
+    ctx.beginPath(); ctx.arc(CX,CY,EARTH_R*s*m,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(212,160,23,${.06-i*.015})`; ctx.lineWidth=.5; ctx.setLineDash([4,8]); ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.beginPath(); ctx.arc(CX,CY,MOUTH_R*s,0,Math.PI*2);
+  ctx.strokeStyle='rgba(243,156,18,.25)'; ctx.lineWidth=1; ctx.setLineDash([3,5]); ctx.stroke(); ctx.setLineDash([]);
+  drawEarth(s);
+}
+
+function drawTrail(pts, color, dashed) {
+  if (!pts || pts.length < 2) return;
+  const s = ZOOM_SCALES[zoomIdx];
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(CX+pts[0].x*s, CY-pts[0].y*s);
+  for (let i=1; i<pts.length; i++) ctx.lineTo(CX+pts[i].x*s, CY-pts[i].y*s);
+  ctx.strokeStyle=color; ctx.lineWidth=1.8;
+  if (dashed) ctx.setLineDash([4,4]);
+  ctx.shadowColor=color; ctx.shadowBlur=5; ctx.stroke(); ctx.shadowBlur=0;
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawGlowBall(rx, ry, color) {
+  const s = ZOOM_SCALES[zoomIdx];
+  const cx=CX+rx*s, cy=CY-ry*s;
+  ctx.beginPath(); ctx.arc(cx,cy,9,0,Math.PI*2); ctx.fillStyle=color+'22'; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,6,0,Math.PI*2); ctx.fillStyle=color+'55'; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2);
+  ctx.fillStyle=color; ctx.shadowColor=color; ctx.shadowBlur=14; ctx.fill(); ctx.shadowBlur=0;
+  ctx.beginPath(); ctx.arc(cx-1.2,cy-1.2,1.2,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fill();
+}
+
+function drawEmoji(emoji, rx, ry, size) {
+  const s = ZOOM_SCALES[zoomIdx];
+  ctx.save();
+  ctx.globalAlpha=1; ctx.shadowBlur=0;
+  ctx.font=`${size}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='black';
+  ctx.fillText(emoji, CX+rx*s, CY-ry*s);
+  ctx.restore();
+}
+
+// ── 1. Velocity arrow ──────────────────────────────────────────────────────
+function drawVelocityArrow() {
+  if (!ball) return;
+  const s = ZOOM_SCALES[zoomIdx];
+  const v = Math.hypot(ball.vx, ball.vy);
+  if (v < 0.001) return;
+  const cx=CX+ball.rx*s, cy=CY-ball.ry*s;
+  const len=(v/V_CIRC_PX)*40;
+  const nx=ball.vx/v, ny=-ball.vy/v;
+  const tx=cx+nx*len, ty=cy+ny*len;
+  const ang=Math.atan2(ny,nx), hl=8, ha=.4;
+  ctx.save();
+  ctx.strokeStyle='#ffe066'; ctx.fillStyle='#ffe066'; ctx.lineWidth=2;
+  ctx.shadowColor='#ffe066'; ctx.shadowBlur=8;
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(tx,ty); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(tx,ty);
+  ctx.lineTo(tx-hl*Math.cos(ang-ha), ty-hl*Math.sin(ang-ha));
+  ctx.lineTo(tx-hl*Math.cos(ang+ha), ty-hl*Math.sin(ang+ha));
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur=0; ctx.font='bold 9px Space Mono,monospace';
+  ctx.fillText(`${(v/KM_TO_PX).toFixed(1)} km/s`, tx+6, ty-4);
+  ctx.restore();
+}
+
+// ── 2. Periapsis & apoapsis markers ───────────────────────────────────────
+function drawOrbitMarkers() {
+  if (!orbitStats) return;
+  const { periPt, apoPt } = orbitStats;
+  const s = ZOOM_SCALES[zoomIdx];
+  function mark(pt, label, color) {
+    if (!pt) return;
+    const cx=CX+pt.x*s, cy=CY-pt.y*s;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx,cy,5,0,Math.PI*2);
+    ctx.fillStyle=color; ctx.shadowColor=color; ctx.shadowBlur=10; ctx.fill(); ctx.shadowBlur=0;
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.stroke();
+    ctx.font='bold 9px Space Mono,monospace'; ctx.fillStyle='#fff';
+    ctx.fillText(label, cx+8, cy-4);
+    ctx.restore();
+  }
+  mark(periPt,'PERIAPSIS','#ff6b6b');
+  mark(apoPt, 'APOAPSIS', '#74b9ff');
+}
+
+// ── NEW: Orbit foci dots (Kepler's 1st Law) ────────────────────────────────
+function drawOrbitFoci() {
+  if (!orbitStats || !orbitStats.periPt || !orbitStats.apoPt) return;
+  if (!orbitStats.completed) return;
+  const s = ZOOM_SCALES[zoomIdx];
+
+  // For an ellipse, Earth is at one focus.
+  // Centre of ellipse = midpoint of periapsis and apoapsis.
+  // Second focus = reflection of Earth (CX,CY) through ellipse centre.
+  const { periPt, apoPt } = orbitStats;
+  const midX = (periPt.x + apoPt.x) / 2;
+  const midY = (periPt.y + apoPt.y) / 2;
+  // Earth focus is at physics (0,0). Second focus:
+  const f2x = 2 * midX;
+  const f2y = 2 * midY;
+
+  const f1cx = CX, f1cy = CY;                     // Earth focus (canvas)
+  const f2cx = CX + f2x*s, f2cy = CY - f2y*s;     // second focus (canvas)
+
+  // Draw dashed line connecting both foci
+  ctx.save();
+  ctx.setLineDash([4,4]);
+  ctx.strokeStyle='rgba(255,255,255,.2)';
+  ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(f1cx,f1cy); ctx.lineTo(f2cx,f2cy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // First focus (Earth centre)
+  ctx.beginPath(); ctx.arc(f1cx, f1cy, 4, 0, Math.PI*2);
+  ctx.fillStyle='rgba(255,220,100,.7)'; ctx.shadowColor='#ffe066'; ctx.shadowBlur=8; ctx.fill(); ctx.shadowBlur=0;
+
+  // Second focus
+  ctx.beginPath(); ctx.arc(f2cx, f2cy, 4, 0, Math.PI*2);
+  ctx.fillStyle='rgba(255,220,100,.4)'; ctx.fill();
+
+  // Labels
+  ctx.font='bold 8px Space Mono,monospace'; ctx.fillStyle='rgba(255,220,100,.7)'; ctx.shadowBlur=0;
+  ctx.textAlign='center';
+  ctx.fillText('F₁', f1cx, f1cy - 10);
+  ctx.fillText('F₂', f2cx, f2cy - 10);
+  ctx.restore();
+}
+
+// ── 3. Period timer ────────────────────────────────────────────────────────
+function drawPeriodTimer() {
+  if (!orbitStats) return;
+  let text = '';
+  if (orbitStats.completed) {
+    const m=Math.floor(orbitStats.periodSec/60), sc=Math.round(orbitStats.periodSec%60);
+    text = `Orbit period: ${m}m ${sc}s · Lap ${orbitStats.laps}`;
+  } else {
+    const m=Math.floor(orbitStats.elapsedSec/60), sc=Math.round(orbitStats.elapsedSec%60);
+    text = `Orbiting… ${m}m ${sc}s`;
+  }
+  ctx.save();
+  ctx.font='bold 10px Space Mono,monospace'; ctx.fillStyle='rgba(116,185,255,.9)'; ctx.textAlign='left';
+  ctx.fillText('⏱ '+text, 12, H-12);
+  ctx.restore();
+}
+
+// ── NEW: Real-world speed label ────────────────────────────────────────────
+function drawSpeedLabel() {
+  const v_km = +spdSlider.value;
+  // Find closest reference within 0.3 km/s
+  let label = null;
+  for (const ref of SPEED_REFS) {
+    if (Math.abs(v_km - ref.v) < 0.3) { label = ref.label; break; }
+  }
+  if (!label) return;
+  ctx.save();
+  ctx.font='bold 10px Space Mono,monospace';
+  const tw = ctx.measureText(label).width;
+  const px=12, py=12;
+  ctx.fillStyle='rgba(5,14,31,.8)';
+  ctx.beginPath(); ctx.roundRect(px-4,py-11,tw+12,18,4); ctx.fill();
+  ctx.strokeStyle='rgba(212,160,23,.4)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle='#ffe066'; ctx.fillText(label, px+2, py+1);
+  ctx.restore();
+}
+
+// ── Insight banner ─────────────────────────────────────────────────────────
+function showInsight() {
+  insightMsg   = 'Both falling — the Moon just has enough sideways speed to keep missing Earth!';
+  insightTimer = 360;
+}
+function drawInsightBanner() {
+  if (!insightTimer || insightTimer <= 0) return;
+  insightTimer--;
+  ctx.save();
+  ctx.font='bold 13px Space Mono,monospace';
+  const tw = ctx.measureText(insightMsg).width;
+  const bx=(W-tw)/2-14, by=10, bw=tw+28, bh=32;
+  const alpha = insightTimer < 60 ? insightTimer/60 : 1;
+  ctx.globalAlpha=alpha;
+  ctx.fillStyle='rgba(5,14,31,.92)';
+  ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,6); ctx.fill();
+  ctx.strokeStyle='rgba(212,160,23,.7)'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle='#ffe066'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(insightMsg, W/2, by+bh/2);
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+// ── Inset ──────────────────────────────────────────────────────────────────
+function drawInset() {
+  if (zoomIdx===0) return;
+  const IW=120,IH=100,IX=W-IW-10,IY=10,IS=0.55;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(IX,IY,IW,IH,6);
+  ctx.fillStyle='rgba(5,14,31,.88)'; ctx.fill();
+  ctx.strokeStyle='rgba(212,160,23,.4)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.clip();
+  const icx=IX+IW/2, icy=IY+IH/2+8, er=EARTH_R*IS;
+  const eg2=ctx.createRadialGradient(icx,icy,er*.3,icx,icy,er);
+  eg2.addColorStop(0,'#2e6fad'); eg2.addColorStop(.4,'#1a4e8a'); eg2.addColorStop(.7,'#1a7a3c'); eg2.addColorStop(1,'#0d2640');
+  ctx.beginPath(); ctx.arc(icx,icy,er,0,Math.PI*2); ctx.fillStyle=eg2; ctx.fill();
+  ctx.strokeStyle='rgba(100,160,255,.3)'; ctx.lineWidth=1; ctx.stroke();
+  const atm2=ctx.createRadialGradient(icx,icy,er,icx,icy,er+8);
+  atm2.addColorStop(0,'rgba(100,180,255,.18)'); atm2.addColorStop(1,'rgba(100,180,255,0)');
+  ctx.beginPath(); ctx.arc(icx,icy,er+8,0,Math.PI*2); ctx.fillStyle=atm2; ctx.fill();
+  const mh=MTN_H*IS, bl=BARREL_LEN*IS;
+  ctx.save(); ctx.translate(icx,icy-er);
+  ctx.beginPath(); ctx.moveTo(-8,0); ctx.lineTo(0,-mh); ctx.lineTo(8,0); ctx.closePath();
+  ctx.fillStyle='#6b7c6e'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-3,-mh*.57); ctx.lineTo(0,-mh); ctx.lineTo(3,-mh*.57); ctx.closePath();
+  ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(icx,icy-er-mh);
+  ctx.beginPath(); ctx.roundRect(-bl/2,-2,bl,4,1); ctx.fillStyle='#5a3e2b'; ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.arc(icx,icy,MOUTH_R*IS,0,Math.PI*2);
+  ctx.strokeStyle='rgba(243,156,18,.3)'; ctx.lineWidth=.8; ctx.setLineDash([2,4]); ctx.stroke(); ctx.setLineDash([]);
+  [ball,apple,moon].forEach(obj => {
+    if (!obj || obj.done) return;
+    const bx=icx+obj.rx*IS, by=icy-obj.ry*IS;
+    const col = obj===moon?'#dfe6e9':obj===apple?'#a8e063':(obj.color||'#f39c12');
+    ctx.beginPath(); ctx.arc(bx,by,3,0,Math.PI*2);
+    ctx.fillStyle=col; ctx.shadowColor=col; ctx.shadowBlur=6; ctx.fill(); ctx.shadowBlur=0;
+  });
+  ctx.restore();
+  ctx.font='bold 9px Space Mono,monospace'; ctx.fillStyle='rgba(212,160,23,.7)'; ctx.textAlign='right';
+  ctx.fillText('CANNON VIEW',IX+IW-5,IY+IH-5); ctx.textAlign='left';
+}
+
+function drawHUD() {
+  const v_km=+spdSlider.value, v_px=v_km*KM_TO_PX, ratio=v_px/V_CIRC_PX;
+  const type=classify(v_px);
+  const labels={suborbital:'Sub-orbital',circular:'Circular Orbit',elliptical:'Elliptical Orbit',escape:'Escape Trajectory'};
+  ctx.font='700 11px Space Mono,monospace'; ctx.fillStyle=COLORS[type]; ctx.textAlign='right';
+  ctx.fillText(labels[type],W-12,H-12);
+  ctx.fillStyle='rgba(150,180,200,.7)'; ctx.font='10px Space Mono,monospace';
+  ctx.fillText(`v/v_circ = ${ratio.toFixed(3)}`,W-12,H-26);
+  ctx.textAlign='left';
+}
+
+function drawScene() {
+  ctx.clearRect(0,0,W,H);
+  drawBg();
+  pastTrails.forEach(t => drawTrail(t.pts, COLORS[t.type]+'bb'));
+  if (ball) {
+    drawTrail(ball.pts, ball.color+'bb');
+    drawGlowBall(ball.rx, ball.ry, ball.color);
+    drawVelocityArrow();
+    drawOrbitMarkers();
+    drawOrbitFoci();       // ← NEW
+  }
+  if (apple) { drawTrail(apple.pts,'rgba(168,224,99,.5)',true); if(!apple.done) drawEmoji('🍎',apple.rx,apple.ry,20); }
+  if (moon)  { drawTrail(moon.pts, 'rgba(223,230,233,.35)',true); if(!moon.done) drawEmoji('🌕',moon.rx,moon.ry,22); }
+  drawInsightBanner();
+  drawPeriodTimer();
+  drawSpeedLabel();        // ← NEW
+  drawInset();
+  drawHUD();
+}
+
+// ── Physics ────────────────────────────────────────────────────────────────
+function gravStep(obj) {
+  const r = Math.hypot(obj.rx, obj.ry);
+  if (r <= EARTH_R) { obj.done=true; return; }
+  const acc=-GM_PX/(r*r);
+  let dvx=acc*obj.rx/r*DT, dvy=acc*obj.ry/r*DT;
+  if (obj.drag) { const v=Math.hypot(obj.vx,obj.vy); dvx-=0.01*v*obj.vx*DT; dvy-=0.01*v*obj.vy*DT; }
+  obj.vx+=dvx; obj.vy+=dvy; obj.rx+=obj.vx*DT; obj.ry+=obj.vy*DT;
+}
+
+function stepBall() {
+  if (!ball || ball.done) return;
+  const n = SPEED_STEPS[speedIdx];
+  for (let i=0; i<n; i++) {
+    if (ball.done) break;
+    if (i%2===0) ball.pts.push({x:ball.rx, y:ball.ry});
+    if (orbitStats) {
+      orbitStats.totalTicks++;
+      orbitStats.elapsedSec = orbitStats.totalTicks * SECS_PER_TICK;
+      const r=Math.hypot(ball.rx,ball.ry);
+      if (!orbitStats.periPt||r<orbitStats.periR) { orbitStats.periR=r; orbitStats.periPt={x:ball.rx,y:ball.ry}; }
+      if (!orbitStats.apoPt ||r>orbitStats.apoR)  { orbitStats.apoR=r;  orbitStats.apoPt={x:ball.rx,y:ball.ry}; }
+    }
+    gravStep(ball);
+  }
+  if (!ball.done) {
+    const c=toCanvas(ball.rx,ball.ry);
+    if (c.x<-W||c.x>2*W||c.y<-H*2||c.y>2*H) ball.done=true;
+  }
+  if (orbitStats && ball.pts.length>500) {
+    const p0=ball.pts[0];
+    if (Math.hypot(ball.rx-p0.x,ball.ry-p0.y)<EARTH_R*.08) {
+      if (!orbitStats.completed) {
+        orbitStats.periodSec=orbitStats.elapsedSec; orbitStats.completed=true; orbitStats.laps=1;
+        const m=Math.floor(orbitStats.periodSec/60), sc=Math.round(orbitStats.periodSec%60);
+        infoBar.textContent=`⏱ Orbital period: ${m}m ${sc}s · Foci shown (Kepler's 1st Law)`;
+      } else { orbitStats.laps++; }
+      ball.done=true;
+    }
+  }
+}
+
+function stepApple() {
+  if (!apple || apple.done) return;
+  apple.pts.push({x:apple.rx, y:apple.ry});
+  gravStep(apple);
+}
+
+function stepMoon() {
+  if (!moon || moon.done) return;
+  if (moon.pts.length % 2 === 0) moon.pts.push({x:moon.rx, y:moon.ry});
+  gravStep(moon);
+  if (moon.pts.length > 500) {
+    const p0=moon.pts[0];
+    if (Math.hypot(moon.rx-p0.x, moon.ry-p0.y)<EARTH_R*.06) moon.pts=[{x:moon.rx,y:moon.ry}];
+  }
+}
+
+// ── Anim loop ──────────────────────────────────────────────────────────────
+function animLoop() {
+  stepBall(); stepApple(); stepMoon();
+  updateEnergyBars();
+
+  if (ball && ball.done) {
+    pastTrails.push({pts:ball.pts.slice(),type:ball.type});
+    if (pastTrails.length>6) pastTrails.shift();
+    ball=null;
+    if (repeatOn) setTimeout(fireCannon,400);
+    else fireBtn.disabled=false;
+  }
+  if (apple && apple.done) apple=null;
+
+  drawScene();
+
+  const stillGoing=(ball&&!ball.done)||(apple&&!apple.done)||(moon&&!moon.done);
+  if (stillGoing) animId=requestAnimationFrame(animLoop);
+  else animId=null;
+}
+
+// ── Fire ───────────────────────────────────────────────────────────────────
+function fireCannon() {
+  stopAnim();
+  if (ball) { pastTrails.push({pts:ball.pts.slice(),type:ball.type}); if(pastTrails.length>6) pastTrails.shift(); }
+  const v_km=+spdSlider.value, v_px=v_km*KM_TO_PX;
+  const type=classify(v_px);
+  const useDrag=+dragSlider.value===1;
+  ball={rx:MOUTH_PX,ry:MOUTH_PY,vx:v_px*TVX,vy:v_px*TVY,pts:[{x:MOUTH_PX,y:MOUTH_PY}],type,color:COLORS[type],done:false,drag:useDrag};
+  if (type!=='escape'&&type!=='suborbital') {
+    orbitStats={periR:MOUTH_R,apoR:MOUTH_R,periPt:null,apoPt:null,totalTicks:0,elapsedSec:0,completed:false,laps:0,periodSec:0};
+  } else { orbitStats=null; }
+  checkChallenges(type);
+  fireBtn.disabled=true;
+  infoBar.textContent=`Fired at ${v_km.toFixed(1)} km/s (${(v_px/V_CIRC_PX*100).toFixed(0)}% of orbital velocity) — ${type.toUpperCase()}`;
+  drawScene();
+  animId=requestAnimationFrame(animLoop);
+}
+
+// ── Apple ──────────────────────────────────────────────────────────────────
+function launchApple() {
+  apple={rx:MOUTH_PX,ry:MOUTH_PY,vx:0,vy:0,pts:[{x:MOUTH_PX,y:MOUTH_PY}],done:false,drag:false};
+  infoBar.textContent='🍎 Apple dropped — pure free fall, zero sideways speed.';
+  checkAppleMoonChallenge();
+  if (moonActive) setTimeout(showInsight,1200);
+  ensureAnim();
+}
+
+// ── Moon ───────────────────────────────────────────────────────────────────
+function launchMoon() {
+  if (moonActive) {
+    moonActive=false; moon=null; drawScene();
+    infoBar.textContent='🌕 Moon removed.'; return;
+  }
+  moonActive=true;
+  moon={rx:MOUTH_PX,ry:MOUTH_PY,vx:V_CIRC_PX*TVX,vy:V_CIRC_PX*TVY,pts:[{x:MOUTH_PX,y:MOUTH_PY}],done:false,drag:false};
+  infoBar.textContent='🌕 Moon launched — perfect circular orbit, just the right sideways speed.';
+  checkAppleMoonChallenge();
+  if (apple&&!apple.done) setTimeout(showInsight,1200);
+  ensureAnim();
+}
+
+// ── Clear ──────────────────────────────────────────────────────────────────
+function clearAll() {
+  stopAnim();
+  ball=null; apple=null; moon=null; moonActive=false; pastTrails=[]; orbitStats=null; insightTimer=0;
+  fireBtn.disabled=false; resetEnergyBars(); drawScene();
+  infoBar.textContent='Canvas cleared.';
+}
+
+// ── All orbits ─────────────────────────────────────────────────────────────
+function showAllOrbits() {
+  stopAnim(); ball=null; apple=null; moon=null; moonActive=false; pastTrails=[]; orbitStats=null; resetEnergyBars();
+  [0.4,0.75,1.0,1.2,Math.SQRT2*1.02].forEach(f => {
+    const v0=f*V_CIRC_PX, type=classify(v0);
+    let rx=MOUTH_PX,ry=MOUTH_PY,vx=v0*TVX,vy=v0*TVY;
+    const pts=[];
+    for (let i=0;i<200000;i++) {
+      const r=Math.hypot(rx,ry);
+      if (r<=EARTH_R||r>EARTH_R*40) break;
+      if (i%2===0) pts.push({x:rx,y:ry});
+      const acc=-GM_PX/(r*r);
+      vx+=acc*rx/r*DT; vy+=acc*ry/r*DT; rx+=vx*DT; ry+=vy*DT;
+      if (pts.length>600&&Math.hypot(rx-pts[0].x,ry-pts[0].y)<EARTH_R*.06) break;
+    }
+    pastTrails.push({pts,type});
+  });
+  fireBtn.disabled=false; drawScene();
+  infoBar.textContent='All orbit types shown. Use zoom to see large ellipses!';
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+drawScene();
+infoBar.textContent='Set launch speed, then fire! Circular orbit ≈ 7.9 km/s.';
+</script>
+</body>
+</html>

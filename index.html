@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>محاكاة تفاعلية</title>
+<meta name="description" content="محاكاة تفاعلية في الرياضيات والفيزياء — أ. أنيس مدخلي">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1020;--surf:#121a2e;--surf2:#18223a;--bdr:rgba(148,170,210,.14);
+  --txt:#e6ecf5;--txt2:#9aa8bf;--math:#f5a524;--phys:#3fb6ff;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){--bg:#f4f6fa;--surf:#ffffff;--surf2:#eef2f8;--bdr:rgba(20,40,80,.12);--txt:#14213a;--txt2:#5a6780;--math:#c47800;--phys:#0a7fc2;}
+}
+:root[data-theme="light"]{--bg:#f4f6fa;--surf:#ffffff;--surf2:#eef2f8;--bdr:rgba(20,40,80,.12);--txt:#14213a;--txt2:#5a6780;--math:#c47800;--phys:#0a7fc2;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:'Tajawal',sans-serif;line-height:1.7;min-height:100vh}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 16px 56px}
+header{margin-bottom:36px}
+header h1{font-size:clamp(1.8rem,5vw,2.6rem);font-weight:800;letter-spacing:-.01em}
+header p{color:var(--txt2);margin-top:6px;font-size:1.02rem}
+nav.jump{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+nav.jump a{padding:7px 16px;border-radius:999px;border:1px solid var(--bdr);color:var(--txt);text-decoration:none;font-weight:700;font-size:.92rem;background:var(--surf)}
+nav.jump a.m{border-color:var(--math);color:var(--math)}
+nav.jump a.p{border-color:var(--phys);color:var(--phys)}
+section{margin-top:40px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px;border-bottom:1px solid var(--bdr);padding-bottom:10px}
+.sec-head h2{font-size:1.45rem;font-weight:800}
+.sec-head .en{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--txt2);letter-spacing:.12em;text-transform:uppercase}
+.sec-head .count{margin-inline-start:auto;color:var(--txt2);font-size:.9rem}
+#math h2{color:var(--math)} #phys h2{color:var(--phys)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;gap:8px;background:var(--surf);border:1px solid var(--bdr);border-radius:12px;padding:18px;text-decoration:none;color:inherit;position:relative;overflow:hidden;transition:transform .15s,border-color .15s}
+.card::before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--accent)}
+.card:hover{transform:translateY(-2px);border-color:var(--accent)}
+.card h3{font-size:1.15rem;font-weight:800}
+.card .en{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--txt2);direction:ltr;text-align:right}
+.card p{color:var(--txt2);font-size:.95rem}
+.card .go{margin-top:auto;font-weight:700;color:var(--accent);font-size:.9rem}
+#math .card{--accent:var(--math)} #phys .card{--accent:var(--phys)}
+footer{margin-top:56px;color:var(--txt2);font-size:.88rem;border-top:1px solid var(--bdr);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>محاكاة تفاعلية</h1>
+    <p>محاكاة تفاعلية لمفاهيم الرياضيات والفيزياء، مصممة للطلاب. اختر القسم ثم المحاكاة.</p>
+    <nav class="jump"><a class="m" href="#math">الرياضيات</a><a class="p" href="#phys">الفيزياء</a></nav>
+  </header>
+
+  <section id="math">
+    <div class="sec-head"><h2>الرياضيات</h2><span class="en">Mathematics</span><span class="count">٢ محاكاة</span></div>
+    <div class="grid">
+      <a class="card" href="mathematics/sincos-shadow/">
+        <h3>ظل الجيب وجيب التمام</h3>
+        <div class="en">Shadow of Sine &amp; Cosine</div>
+        <p>عصا تدور على دائرة الوحدة، وظلها على المحورين يمثل sin θ و cos θ، مع عرض الموجة عبر الزمن في وضع ثلاثي الأبعاد.</p>
+        <span class="go">افتح المحاكاة ←</span>
+      </a>
+      <a class="card" href="mathematics/matrix-vector/">
+        <h3>تحويل المتجه بالمصفوفة</h3>
+        <div class="en">Matrix × Vector Transform</div>
+        <p>ضرب مصفوفة في متجه ورؤية أثر التحويل على المتجه هندسيًا.</p>
+        <span class="go">افتح المحاكاة ←</span>
+      </a>
+    </div>
+  </section>
+
+  <section id="phys">
+    <div class="sec-head"><h2>الفيزياء</h2><span class="en">Physics</span><span class="count">٣ محاكاة</span></div>
+    <div class="grid">
+      <a class="card" href="physics/newtons-cannon/">
+        <h3>مدفع نيوتن</h3>
+        <div class="en">Newton's Mountain Cannon</div>
+        <p>قذيفة تُطلق من قمة جبل بسرعات مختلفة: متى تسقط، ومتى تدور حول الأرض في مدار.</p>
+        <span class="go">افتح المحاكاة ←</span>
+      </a>
+      <a class="card" href="physics/concentric-orbits/">
+        <h3>المدارات المتحدة المركز</h3>
+        <div class="en">Concentric Orbits</div>
+        <p>كوكبان في مدارين حول نجم واحد، لمقارنة الحركة في المدار القريب والبعيد، مع إمكانية حفظ الحركة صورة GIF.</p>
+        <span class="go">افتح المحاكاة ←</span>
+      </a>
+      <a class="card" href="physics/friction-lab/">
+        <h3>مختبر الاحتكاك: المستوى المائل</h3>
+        <div class="en">Inclined Plane · Friction Lab</div>
+        <p>جسم على مستوى مائل لدراسة القوى المؤثرة والاحتكاك عند تغيير الزاوية والمعاملات.</p>
+        <span class="go">افتح المحاكاة ←</span>
+      </a>
+    </div>
+  </section>
+
+  <footer>إعداد: أ. أنيس محمد مدخلي</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Matrix × Vector Transform</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0a0a0f;font-family:'Courier New',monospace;color:#e2e8f0;padding:20px 16px;min-height:100vh}
+  input[type=text]{background:#111827;border:1px solid #1e2a4a;border-radius:6px;color:#e2e8f0;font-family:'Courier New',monospace;font-size:14px;text-align:center;padding:4px;width:48px}
+  input[type=range]{accent-color:#3d52a0;flex:1}
+  button{font-family:'Courier New',monospace;cursor:pointer}
+  .panel{background:#0f0f1a;border:1px solid #1e2a4a;border-radius:12px;padding:14px}
+  .label{font-size:10px;letter-spacing:3px;color:#4a5568;margin-bottom:8px}
+  .flex{display:flex} .col{flex-direction:column} .wrap{flex-wrap:wrap} .center{justify-content:center} .gap4{gap:4px} .gap6{gap:6px} .gap8{gap:8px} .gap14{gap:14px}
+  .stat-row{display:flex;justify-content:space-between;background:#111827;border-radius:6px;padding:4px 10px}
+  canvas{touch-action:none;cursor:crosshair}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ─── Colors ───────────────────────────────────────────────────
+const C={bg:"#0a0a0f",grid:"#1a1a2e",axis:"#2d3561",axisLabel:"#4a5568",
+  original:"#00d4ff",transformed:"#ff6b35",inverse:"#10b981",
+  basisI:"#a8ff3e",basisJ:"#ff3ea8",text:"#e2e8f0",
+  panel:"#0f0f1a",border:"#1e2a4a",accent:"#3d52a0"};
+
+// ─── Math ────────────────────────────────────────────────────
+const lerp=(a,b,t)=>a+(b-a)*t;
+const vecLen=v=>Math.sqrt(v.reduce((s,x)=>s+x*x,0));
+const vecAngle=([x,y])=>Math.atan2(y,x)*180/Math.PI;
+function matMul(m,v){return v.map((_,i)=>m[i].reduce((s,a,j)=>s+a*v[j],0));}
+function det2(m){return m[0][0]*m[1][1]-m[0][1]*m[1][0];}
+function det3(m){return m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);}
+function inv2(m){const d=det2(m);if(Math.abs(d)<1e-10)return null;return[[m[1][1]/d,-m[0][1]/d],[-m[1][0]/d,m[0][0]/d]];}
+function inv3(m){const d=det3(m);if(Math.abs(d)<1e-10)return null;const c=(r,c_)=>{const rows=[0,1,2].filter(x=>x!==r),cols=[0,1,2].filter(x=>x!==c_);return((r+c_)%2===0?1:-1)*(m[rows[0]][cols[0]]*m[rows[1]][cols[1]]-m[rows[0]][cols[1]]*m[rows[1]][cols[0]]);};return[0,1,2].map(i=>[0,1,2].map(j=>c(j,i)/d));}
+function eigenvalues2(m){const tr=m[0][0]+m[1][1],d=det2(m),disc=tr*tr-4*d;if(disc<0){const re=tr/2,im=Math.sqrt(-disc)/2;return[{re,im},{re,im:-im}];}const sq=Math.sqrt(disc);return[{re:(tr+sq)/2,im:0},{re:(tr-sq)/2,im:0}];}
+function eigenvec2(m,λ){const a=m[0][0]-λ,b=m[0][1],c=m[1][0],d=m[1][1]-λ;let vx,vy;if(Math.abs(b)>1e-9||Math.abs(a)>1e-9){vx=-b;vy=a;}else{vx=-d;vy=c;}const l=Math.sqrt(vx*vx+vy*vy);return l<1e-9?[1,0]:[vx/l,vy/l];}
+function eigenvalues3(m){const tr=m[0][0]+m[1][1]+m[2][2],d=det3(m);const p=(m[0][0]*m[1][1]-m[0][1]*m[1][0])+(m[0][0]*m[2][2]-m[0][2]*m[2][0])+(m[1][1]*m[2][2]-m[1][2]*m[2][1]);const a2=-tr,a1=p,a0=-d,shift=-a2/3;const pp=a1-a2*a2/3,qq=a0+2*a2*a2*a2/27-a2*a1/3;const disc=-(4*pp*pp*pp+27*qq*qq);if(disc>=0){const r=2*Math.sqrt(-pp/3),theta=Math.acos(Math.max(-1,Math.min(1,3*qq/(pp*r))))/3;return[0,1,2].map(k=>({re:+(r*Math.cos(theta-2*Math.PI*k/3)+shift).toFixed(6),im:0}));}const A3=-qq/2+Math.sqrt(Math.max(0,qq*qq/4+pp*pp*pp/27));const B3=-qq/2-Math.sqrt(Math.max(0,qq*qq/4+pp*pp*pp/27));const A=Math.cbrt(A3),B=Math.cbrt(B3);return[{re:+(A+B+shift).toFixed(6),im:0},{re:+(-(A+B)/2+shift).toFixed(6),im:+((A-B)*Math.sqrt(3)/2).toFixed(6)},{re:+(-(A+B)/2+shift).toFixed(6),im:-+((A-B)*Math.sqrt(3)/2).toFixed(6)}];}
+function eigenvec3(m,λ){const A=m.map((row,i)=>row.map((v,j)=>v-(i===j?λ:0)));const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];const cands=[cross(A[0],A[1]),cross(A[0],A[2]),cross(A[1],A[2])];let best=cands[0];for(const c of cands)if(vecLen(c)>vecLen(best))best=c;const l=vecLen(best);return l<1e-9?[1,0,0]:best.map(v=>v/l);}
+function randMat2(){const ri=()=>Math.floor(Math.random()*5)-2;let m;do{m=[[ri(),ri()],[ri(),ri()]];}while(Math.abs(det2(m))<1);return m;}
+function randMat3(){const ri=()=>Math.floor(Math.random()*5)-2;let m;do{m=[[ri(),ri(),ri()],[ri(),ri(),ri()],[ri(),ri(),ri()]];}while(Math.abs(det3(m))<1);return m;}
+
+// ─── Arrow ───────────────────────────────────────────────────
+function drawArrow(ctx,x1,y1,x2,y2,color,width=2,head=10){const dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy);if(len<1)return;const a=Math.atan2(dy,dx);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-head*Math.cos(a-0.4),y2-head*Math.sin(a-0.4));ctx.lineTo(x2-head*Math.cos(a+0.4),y2-head*Math.sin(a+0.4));ctx.closePath();ctx.fill();}
+
+// ─── State ───────────────────────────────────────────────────
+const state={
+  dim:2,
+  matrix2:[[1,0],[0,1]], vector2:[1,1],
+  matrix3:[[1,0,0],[0,1,0],[0,0,1]], vector3:[1,1,1],
+  animT:0, playing:false, looping:false,
+  showDet:false, showEigen:false, showInverse:false,
+  showTip:true, rotateY:0, copied:false,
+  tracePoints:[], direction:"forward", prevAnimT:0,
+};
+let animRef=null, startRef=null;
+const traceArr=[];
+
+function get(){return state;}
+function set(patch){Object.assign(state,patch);render();}
+
+// ─── Canvas drawing ──────────────────────────────────────────
+function drawCanvas2D(canvas,matrix,vector,animT,showDet,showEigen,looping,showInverse,tracePoints){
+  const size=canvas.width;
+  const ctx=canvas.getContext("2d");
+  const W=size,H=size,cx=W/2,cy=H/2;
+  const sc=Math.floor(size/9),RANGE=4,t=animT;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  const ib=[lerp(1,matrix[0][0],t),lerp(0,matrix[1][0],t)];
+  const jb=[lerp(0,matrix[0][1],t),lerp(1,matrix[1][1],t)];
+  const toS=(gi,gj)=>[cx+(gi*ib[0]+gj*jb[0])*sc,cy-(gi*ib[1]+gj*jb[1])*sc];
+  // Grid lines
+  for(let j=-RANGE;j<=RANGE;j++){ctx.beginPath();const[x0,y0]=toS(-RANGE,j);ctx.moveTo(x0,y0);const[x1,y1]=toS(RANGE,j);ctx.lineTo(x1,y1);ctx.strokeStyle=j===0?"#3a5a9acc":"#1e3055";ctx.lineWidth=j===0?1.5:0.7;ctx.stroke();}
+  for(let i=-RANGE;i<=RANGE;i++){ctx.beginPath();const[x0,y0]=toS(i,-RANGE);ctx.moveTo(x0,y0);const[x1,y1]=toS(i,RANGE);ctx.lineTo(x1,y1);ctx.strokeStyle=i===0?"#3a5a9acc":"#1e3055";ctx.lineWidth=i===0?1.5:0.7;ctx.stroke();}
+  // Dots
+  for(let i=-RANGE;i<=RANGE;i++)for(let j=-RANGE;j<=RANGE;j++){const[x,y]=toS(i,j);ctx.beginPath();ctx.arc(x,y,(i===0||j===0)?2.2:1.4,0,Math.PI*2);ctx.fillStyle=(i===0||j===0)?"#3a5a8a":"#162840";ctx.fill();}
+  // Ticks
+  ctx.fillStyle=C.axisLabel;ctx.font=`9px 'Courier New'`;
+  for(let n=-RANGE;n<=RANGE;n++){if(n===0)continue;ctx.fillText(n,cx+n*sc-3,cy+12);ctx.fillText(n,cx+3,cy-n*sc+3);}
+  ctx.fillStyle=C.axisLabel;ctx.font=`bold 11px 'Courier New'`;ctx.fillText("x",W-14,cy-6);ctx.fillText("y",cx+6,12);
+  // Basis
+  drawArrow(ctx,cx,cy,cx+ib[0]*sc,cy-ib[1]*sc,C.basisI,2.5,10);
+  ctx.fillStyle=C.basisI;ctx.font=`bold 11px 'Courier New'`;ctx.fillText("î",cx+ib[0]*sc+5,cy-ib[1]*sc-4);
+  drawArrow(ctx,cx,cy,cx+jb[0]*sc,cy-jb[1]*sc,C.basisJ,2.5,10);
+  ctx.fillStyle=C.basisJ;ctx.fillText("ĵ",cx+jb[0]*sc+5,cy-jb[1]*sc-4);
+  // Det overlay
+  if(showDet){const i1x=cx+ib[0]*sc,i1y=cy-ib[1]*sc,j1x=cx+jb[0]*sc,j1y=cy-jb[1]*sc,px=cx+(ib[0]+jb[0])*sc,py=cy-(ib[1]+jb[1])*sc;const curDet=ib[0]*jb[1]-ib[1]*jb[0];const dColor=Math.abs(curDet)<1e-9?"#ff4466":curDet>0?"#f59e0b":"#fb923c";ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(i1x,i1y);ctx.lineTo(px,py);ctx.lineTo(j1x,j1y);ctx.closePath();ctx.fillStyle=curDet>=0?"rgba(245,158,11,0.18)":"rgba(255,100,50,0.22)";ctx.fill();ctx.strokeStyle=dColor;ctx.lineWidth=1.8;ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=dColor;ctx.font=`bold 12px 'Courier New'`;const midX=(cx+i1x+j1x+px)/4,midY=(cy+i1y+j1y+py)/4;ctx.fillText(`det=${curDet.toFixed(3)}`,midX-26,midY+4);}
+  // Inverse overlay
+  if(showInverse&&looping){const inv=inv2(matrix);if(inv){const ii=[lerp(1,inv[0][0],t),lerp(0,inv[1][0],t)],ij=[lerp(0,inv[0][1],t),lerp(1,inv[1][1],t)];drawArrow(ctx,cx,cy,cx+ii[0]*sc,cy-ii[1]*sc,C.inverse,2,8);drawArrow(ctx,cx,cy,cx+ij[0]*sc,cy-ij[1]*sc,"#34d399",2,8);ctx.fillStyle=C.inverse;ctx.font=`10px 'Courier New'`;ctx.fillText("A⁻¹î",cx+ii[0]*sc+4,cy-ii[1]*sc-3);ctx.fillStyle="#34d399";ctx.fillText("A⁻¹ĵ",cx+ij[0]*sc+4,cy-ij[1]*sc-3);}}
+  // Eigen
+  if(showEigen){const evs=eigenvalues2(matrix);const ecs=["#c084fc","#67e8f9"];evs.forEach((ev,idx)=>{if(Math.abs(ev.im)>1e-6)return;const ev2=eigenvec2(matrix,ev.re);ctx.strokeStyle=ecs[idx];ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.globalAlpha=0.7;ctx.beginPath();ctx.moveTo(cx-ev2[0]*sc*4.5,cy+ev2[1]*sc*4.5);ctx.lineTo(cx+ev2[0]*sc*4.5,cy-ev2[1]*sc*4.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;drawArrow(ctx,cx,cy,cx+ev2[0]*sc*2,cy-ev2[1]*sc*2,ecs[idx],2.5,9);ctx.fillStyle=ecs[idx];ctx.font=`bold 10px 'Courier New'`;ctx.fillText(`λ${["₁","₂"][idx]}=${ev.re.toFixed(2)}`,cx+ev2[0]*sc*2.1+4,cy-ev2[1]*sc*2.1-4);});}
+  // Trace
+  if(tracePoints&&tracePoints.length>1){ctx.beginPath();const[tx0,ty0]=tracePoints[0];ctx.moveTo(cx+tx0*sc,cy-ty0*sc);for(let k=1;k<tracePoints.length;k++){const[tx,ty]=tracePoints[k];ctx.lineTo(cx+tx*sc,cy-ty*sc);}ctx.strokeStyle=C.transformed+"88";ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);}
+  // Ghost vector
+  ctx.globalAlpha=0.35;drawArrow(ctx,cx,cy,cx+vector[0]*sc,cy-vector[1]*sc,C.original,2,9);ctx.globalAlpha=1;
+  // Transformed vector
+  const tv=matMul(matrix,vector);const vx=lerp(vector[0],tv[0],t),vy=lerp(vector[1],tv[1],t);
+  drawArrow(ctx,cx,cy,cx+vx*sc,cy-vy*sc,C.transformed,3,12);
+  // Singular warning
+  const curDet2=ib[0]*jb[1]-ib[1]*jb[0];
+  if(Math.abs(curDet2)<0.08){ctx.fillStyle="rgba(255,68,102,0.07)";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#ff446688";ctx.lineWidth=4;ctx.strokeRect(2,2,W-4,H-4);ctx.fillStyle="#ff4466";ctx.font=`bold 15px 'Courier New'`;ctx.textAlign="center";ctx.fillText("⚠ Space Collapsed! det = 0",cx,cy-30);ctx.font=`11px 'Courier New'`;ctx.fillStyle="#ff446699";ctx.fillText("The matrix is singular — not invertible",cx,cy-12);ctx.textAlign="left";}
+  // Labels
+  ctx.fillStyle=C.original;ctx.globalAlpha=0.6;ctx.font=`10px 'Courier New'`;ctx.fillText(`v=(${vector[0].toFixed(1)},${vector[1].toFixed(1)})`,cx+vector[0]*sc+6,cy-vector[1]*sc+4);ctx.globalAlpha=1;
+  ctx.fillStyle=C.transformed;ctx.font=`bold 11px 'Courier New'`;ctx.fillText(`Av=(${vx.toFixed(2)},${vy.toFixed(2)})`,cx+vx*sc+8,cy-vy*sc-8);
+  if(t===0){ctx.fillStyle="#ffffff18";ctx.font=`10px 'Courier New'`;ctx.fillText("drag tip →",cx+vector[0]*sc+8,cy-vector[1]*sc-10);}
+}
+
+function drawCanvas3D(canvas,matrix,vector,animT,showDet,showEigen,looping,showInverse,tracePoints,rotateY){
+  const size=canvas.width;
+  const ctx=canvas.getContext("2d");
+  const W=size,H=size,cx=W/2+10,cy=H/2+20,sc=Math.floor(size/7.5),RANGE=3,t=animT;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  const project=([x,y,z])=>{const a=rotateY*Math.PI/180;const rx=x*Math.cos(a)-y*Math.sin(a);const ry=x*Math.sin(a)+y*Math.cos(a);const px=-rx*Math.cos(Math.PI/6)+ry;const py=rx*Math.sin(Math.PI/6)-z;return[px,py];};
+  const toScreen=v=>{const[px,py]=project(v);return[cx+px*sc,cy+py*sc];};
+  const basis=[0,1,2].map(i=>{const orig=[0,0,0];orig[i]=1;const trans=matrix.map(row=>row[i]);return orig.map((o,k)=>lerp(o,trans[k],t));});
+  const gridToWorld=(a,b,c)=>[a*basis[0][0]+b*basis[1][0]+c*basis[2][0],a*basis[0][1]+b*basis[1][1]+c*basis[2][1],a*basis[0][2]+b*basis[1][2]+c*basis[2][2]];
+  const drawFace=(plane,color,alpha)=>{ctx.globalAlpha=alpha;ctx.strokeStyle=color;const cfgs={XY:[[-RANGE,RANGE,b=>[-RANGE,b,0],b=>[RANGE,b,0]],[-RANGE,RANGE,a=>[a,-RANGE,0],a=>[a,RANGE,0]]],XZ:[[-RANGE,RANGE,c=>[-RANGE,0,c],c=>[RANGE,0,c]],[-RANGE,RANGE,a=>[a,0,-RANGE],a=>[a,0,RANGE]]],YZ:[[-RANGE,RANGE,c=>[0,-RANGE,c],c=>[0,RANGE,c]],[-RANGE,RANGE,b=>[0,b,-RANGE],b=>[0,b,RANGE]]]};for(const[lo,hi,sf,ef]of cfgs[plane]){for(let n=lo;n<=hi;n++){ctx.beginPath();ctx.lineWidth=n===0?1.3:0.5;const[sx,sy]=toScreen(gridToWorld(...sf(n)));ctx.moveTo(sx,sy);const[ex,ey]=toScreen(gridToWorld(...ef(n)));ctx.lineTo(ex,ey);ctx.stroke();}}ctx.globalAlpha=1;};
+  drawFace("XY","#1e3a5a",0.9);drawFace("XZ","#1a4a3a",0.65);drawFace("YZ","#3a2a5a",0.65);
+  // Axes
+  [[[1,0,0],"#ff6666","x(→you)"],[[0,1,0],"#66ff88","y(→r)"],[[0,0,1],"#6699ff","z(→up)"]].forEach(([dir,col,lbl])=>{const[sx,sy]=toScreen([0,0,0]);const[ex,ey]=toScreen(dir.map(d=>d*(RANGE+0.5)));const[nx,ny]=toScreen(dir.map(d=>-d*(RANGE+0.5)));ctx.strokeStyle=col+"44";ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(nx,ny);ctx.lineTo(sx,sy);ctx.stroke();ctx.setLineDash([]);drawArrow(ctx,sx,sy,ex,ey,col,2,8);ctx.fillStyle=col;ctx.font=`bold 9px 'Courier New'`;ctx.fillText(lbl,ex+4,ey-3);});
+  // Basis vectors
+  const bCols=[C.basisI,C.basisJ,"#c084fc"],bLbls=["ê₁","ê₂","ê₃"];
+  basis.forEach((b,i)=>{const[sx,sy]=toScreen([0,0,0]),[ ex,ey]=toScreen(b);drawArrow(ctx,sx,sy,ex,ey,bCols[i],2.5,10);ctx.fillStyle=bCols[i];ctx.font=`bold 10px 'Courier New'`;ctx.fillText(bLbls[i],ex+5,ey-3);});
+  // Inverse basis
+  if(showInverse&&looping){const invM=inv3(matrix);if(invM){const iCols=["#10b981","#34d399","#6ee7b7"];[0,1,2].forEach(i=>{const orig=[0,0,0];orig[i]=1;const trans=invM.map(row=>row[i]);const animB=orig.map((o,k)=>lerp(o,trans[k],t));const[sx,sy]=toScreen([0,0,0]),[ ex,ey]=toScreen(animB);drawArrow(ctx,sx,sy,ex,ey,iCols[i],2,8);ctx.fillStyle=iCols[i];ctx.font=`10px 'Courier New'`;ctx.fillText(`A⁻¹ê${i+1}`,ex+4,ey-3);});}}
+  // Trace
+  if(tracePoints&&tracePoints.length>1){ctx.beginPath();const[tx0,ty0,tz0]=tracePoints[0];const[s0x,s0y]=toScreen([tx0,ty0,tz0||0]);ctx.moveTo(s0x,s0y);for(let k=1;k<tracePoints.length;k++){const[tx,ty,tz]=tracePoints[k];const[skx,sky]=toScreen([tx,ty,tz||0]);ctx.lineTo(skx,sky);}ctx.strokeStyle=C.transformed+"88";ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);}
+  // Ghost vector
+  const[osx,osy]=toScreen([0,0,0]),[ oex,oey]=toScreen(vector);ctx.globalAlpha=0.3;drawArrow(ctx,osx,osy,oex,oey,C.original,2,9);ctx.globalAlpha=1;
+  // Drop line
+  const tv=matMul(matrix,vector);const vx=lerp(vector[0],tv[0],t),vy=lerp(vector[1],tv[1],t),vz=lerp(vector[2],tv[2],t);
+  const[tex,tey]=toScreen([vx,vy,vz]),[ dpx,dpy]=toScreen([vx,vy,0]);ctx.globalAlpha=0.25;ctx.strokeStyle=C.transformed;ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(tex,tey);ctx.lineTo(dpx,dpy);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+  // Transformed vector
+  const[tsx,tsy]=toScreen([0,0,0]);drawArrow(ctx,tsx,tsy,tex,tey,C.transformed,3,12);ctx.fillStyle=C.transformed;ctx.font=`bold 10px 'Courier New'`;ctx.fillText(`(${vx.toFixed(1)},${vy.toFixed(1)},${vz.toFixed(1)})`,tex+6,tey-6);
+  // Det parallelepiped
+  if(showDet){const dv=det3(matrix);const curDetLerp=lerp(1,dv,t);const col=Math.abs(curDetLerp)<0.05?"#ff4466":curDetLerp>0?"#f59e0b":"#fb923c";const corners=[[0,0,0],[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,0,1],[0,1,1],[1,1,1]];const wc=corners.map(([a,b,c2])=>gridToWorld(a,b,c2));const sc2=wc.map(toScreen);const faces=[{idx:[0,1,4,2]},{idx:[3,5,7,6]},{idx:[0,1,5,3]},{idx:[2,4,7,6]},{idx:[0,2,6,3]},{idx:[1,4,7,5]}];const fwd=faces.map(f=>{const pts=f.idx.map(i=>sc2[i]);const avgY=pts.reduce((s,p)=>s+p[1],0)/pts.length;return{pts,avgY};});fwd.sort((a,b)=>b.avgY-a.avgY);fwd.forEach(({pts})=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let k=1;k<pts.length;k++)ctx.lineTo(pts[k][0],pts[k][1]);ctx.closePath();ctx.fillStyle=curDetLerp>=0?"rgba(245,158,11,0.10)":"rgba(251,146,60,0.10)";ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.globalAlpha=0.8;ctx.stroke();ctx.globalAlpha=1;});[[0,1],[0,2],[0,3]].forEach(([a,b])=>{const[sx,sy]=sc2[a],[ex,ey]=sc2[b];ctx.strokeStyle=col;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();});ctx.fillStyle=col;ctx.font=`bold 12px 'Courier New'`;ctx.fillText(`vol (det) ≈ ${curDetLerp.toFixed(3)}`,10,20);ctx.font=`9px 'Courier New'`;ctx.fillStyle=C.axisLabel;ctx.fillText("parallelepiped volume = |det(A)|",10,33);}
+  // Eigen
+  if(showEigen){const evs=eigenvalues3(matrix);const ecs=["#c084fc","#67e8f9","#fb923c"];evs.forEach((ev,idx)=>{if(Math.abs(ev.im)>1e-6)return;const v3=eigenvec3(matrix,ev.re);const[sx,sy]=toScreen([0,0,0]);const[ex,ey]=toScreen(v3.map(c=>c*2.5));const[ex2,ey2]=toScreen(v3.map(c=>-c*2.5));ctx.strokeStyle=ecs[idx];ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.globalAlpha=0.65;ctx.beginPath();ctx.moveTo(ex2,ey2);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;drawArrow(ctx,sx,sy,ex,ey,ecs[idx],2.5,9);ctx.fillStyle=ecs[idx];ctx.font=`bold 10px 'Courier New'`;ctx.fillText(`λ${["₁","₂","₃"][idx]}=${ev.re.toFixed(2)}`,ex+4,ey-4);});}
+  // 3D singular warning
+  const curDet3=lerp(1,det3(matrix),t);if(Math.abs(curDet3)<0.08){ctx.fillStyle="rgba(255,68,102,0.07)";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#ff446688";ctx.lineWidth=4;ctx.strokeRect(2,2,W-4,H-4);ctx.fillStyle="#ff4466";ctx.font=`bold 13px 'Courier New'`;ctx.textAlign="center";ctx.fillText("⚠ Volume Collapsed! det ≈ 0",W/2,30);ctx.textAlign="left";}
+  ctx.globalAlpha=0.4;ctx.fillStyle=C.axisLabel;ctx.font=`9px 'Courier New'`;ctx.fillText("RHR  x→you  y→right  z→up",8,H-8);ctx.globalAlpha=1;
+}
+
+// ─── Animation ───────────────────────────────────────────────
+function animStep(ts){
+  if(!startRef)startRef=ts;
+  const elapsed=(ts-startRef)/1000;
+  if(!state.looping){
+    const t=Math.min(elapsed/1.5,1);
+    state.animT=t;
+    if(t>state.prevAnimT+0.001)state.direction="forward";
+    else if(t<state.prevAnimT-0.001)state.direction="backward";
+    state.prevAnimT=t;
+    redrawCanvases();
+    updatePhaseLabel();
+    updateStats();
+    if(t<1)animRef=requestAnimationFrame(animStep);
+    else{state.playing=false;updateControls();}
+  } else {
+    const cyc=4.0,raw=elapsed%cyc;
+    let t;
+    if(raw<1.5)t=raw/1.5;else if(raw<2.0)t=1;else if(raw<3.5)t=1-(raw-2.0)/1.5;else t=0;
+    if(t>state.prevAnimT+0.001)state.direction="forward";
+    else if(t<state.prevAnimT-0.001)state.direction="backward";
+    state.prevAnimT=t;
+    state.animT=t;
+    // Trace
+    const m=state.dim===2?state.matrix2:state.matrix3;
+    const v=state.dim===2?state.vector2:state.vector3;
+    const tv2=matMul(m,v);
+    const pt=state.dim===2?[lerp(v[0],tv2[0],t),lerp(v[1],tv2[1],t)]:[lerp(v[0],tv2[0],t),lerp(v[1],tv2[1],t),lerp(v[2],tv2[2],t)];
+    traceArr.push(pt);if(traceArr.length>80)traceArr.shift();
+    state.tracePoints=[...traceArr];
+    redrawCanvases();
+    updatePhaseLabel();
+    updateStats();
+    animRef=requestAnimationFrame(animStep);
+  }
+}
+
+function playAnim(){
+  if(state.playing&&!state.looping)return;
+  traceArr.length=0;state.tracePoints=[];state.animT=0;state.playing=true;startRef=null;
+  animRef=requestAnimationFrame(animStep);
+  updateControls();
+}
+function toggleLoop(){
+  state.looping=!state.looping;
+  if(state.looping){traceArr.length=0;state.tracePoints=[];state.playing=true;startRef=null;animRef=requestAnimationFrame(animStep);}
+  else{cancelAnimationFrame(animRef);state.playing=false;state.animT=0;startRef=null;traceArr.length=0;state.tracePoints=[];}
+  updateControls();
+}
+function resetAnim(){cancelAnimationFrame(animRef);state.looping=false;state.playing=false;state.animT=0;startRef=null;traceArr.length=0;state.tracePoints=[];redrawCanvases();updateControls();updatePhaseLabel();}
+
+// ─── DOM helpers ─────────────────────────────────────────────
+function el(id){return document.getElementById(id);}
+function canvasSize(){return Math.min(420,window.innerWidth-32);}
+
+function redrawCanvases(){
+  const s=state;
+  if(s.dim===2){
+    const c=el("canvas2d");
+    if(c){c.width=canvasSize();c.height=canvasSize();drawCanvas2D(c,s.matrix2,s.vector2,s.animT,s.showDet,s.showEigen,s.looping,s.showInverse,s.tracePoints);}
+  } else {
+    const c=el("canvas3d");
+    if(c){c.width=canvasSize();c.height=canvasSize();drawCanvas3D(c,s.matrix3,s.vector3,s.animT,s.showDet,s.showEigen,s.looping,s.showInverse,s.tracePoints,s.rotateY);}
+  }
+}
+
+function updatePhaseLabel(){
+  const el2=el("phaseLabel");if(!el2)return;
+  if(!state.looping){el2.style.display="none";return;}
+  el2.style.display="block";
+  if(state.direction==="forward"){el2.textContent="Applying A transformation to v";el2.style.color=C.transformed;}
+  else{el2.textContent="Applying A⁻¹ transformation to Av";el2.style.color=C.inverse;}
+}
+
+function updateControls(){
+  const pb=el("playBtn");if(pb){pb.disabled=state.playing&&!state.looping;pb.textContent=(state.playing&&!state.looping)?"Transforming…":"▶ Animate";pb.style.background=(state.playing&&!state.looping)?C.border:`linear-gradient(135deg,${C.original},${C.accent})`;}
+  const lb=el("loopBtn");if(lb){lb.textContent=state.looping?"⟳ Looping":"⟳ Loop";lb.style.background=state.looping?"#10b98120":"transparent";lb.style.borderColor=state.looping?"#10b981":C.border;lb.style.color=state.looping?"#10b981":C.axisLabel;lb.style.fontWeight=state.looping?700:400;}
+  // Progress bar
+  const pb2=el("progressBar");if(pb2)pb2.style.width=(state.animT*100)+"%";
+}
+
+function updateStats(){
+  const s=state;
+  const matrix=s.dim===2?s.matrix2:s.matrix3;
+  const vector=s.dim===2?s.vector2:s.vector3;
+  const tv=matMul(matrix,vector);
+  const ol=vecLen(vector),tl=vecLen(tv);
+  const scale=ol>1e-9?(tl/ol).toFixed(3):"—";
+  const si=el("statVLen");if(si)si.textContent=ol.toFixed(3);
+  const si2=el("statAvLen");if(si2)si2.textContent=tl.toFixed(3);
+  const si3=el("statScale");if(si3)si3.textContent=scale;
+  if(s.dim===2){
+    const oa=vecAngle(vector),ta=vecAngle(tv);
+    const si4=el("statAngleV");if(si4)si4.textContent=oa.toFixed(1)+"°";
+    const si5=el("statAngleAv");if(si5)si5.textContent=ta.toFixed(1)+"°";
+    const si6=el("statDeltaAngle");if(si6)si6.textContent=(ta-oa).toFixed(1)+"°";
+  }
+  // Result vector
+  tv.forEach((val,i)=>{const ri=el(`result${i}`);if(ri)ri.textContent=val.toFixed(3);});
+  // Update info panels
+  updateDetPanel();updateEigenPanel();updateInversePanel();
+}
+
+function updateDetPanel(){
+  const p=el("detPanel");if(!p)return;
+  if(!state.showDet){p.style.display="none";return;}p.style.display="block";
+  const matrix=state.dim===2?state.matrix2:state.matrix3;
+  const dv=state.dim===2?det2(matrix):det3(matrix);
+  const isSingular=Math.abs(dv)<1e-9,isFlipped=dv<-1e-9;
+  const col=isSingular?"#ff4466":"#f59e0b";
+  const vEl=el("detVal");if(vEl){vEl.textContent=dv.toFixed(3);vEl.style.color=col;}
+  const msg=el("detMsg");if(msg){
+    if(isSingular)msg.innerHTML=`<span style="color:#ff4466;font-weight:700">⚠ Singular.</span> Space collapses — not invertible.`;
+    else if(isFlipped)msg.innerHTML=`Area scales <span style="color:${col};font-weight:700">${Math.abs(dv).toFixed(3)}×</span>. <span style="color:#fb923c;font-weight:700">Orientation flipped.</span>`;
+    else msg.innerHTML=`Area scales <span style="color:${col};font-weight:700">${Math.abs(dv).toFixed(3)}×</span>. Orientation preserved.`;
+  }
+  p.style.borderColor=col+"55";
+}
+
+function updateEigenPanel(){
+  const p=el("eigenPanel");if(!p)return;
+  if(!state.showEigen){p.style.display="none";return;}p.style.display="block";
+  const matrix=state.dim===2?state.matrix2:state.matrix3;
+  const evs=state.dim===2?eigenvalues2(matrix):eigenvalues3(matrix);
+  const ecs=["#c084fc","#67e8f9","#fb923c"];
+  const allComplex=evs.every(ev=>Math.abs(ev.im)>1e-6);
+  const intro=el("eigenIntro");if(intro)intro.innerHTML=allComplex?`<span style="color:#c084fc;font-weight:700">No real eigenvectors.</span> Pure rotation — no direction stays on its own line.`:`The <span style="color:#c084fc;font-weight:700">dashed lines</span> show directions that only scale, never rotate.`;
+  const list=el("eigenList");if(!list)return;list.innerHTML="";
+  evs.forEach((ev,i)=>{
+    const isC=Math.abs(ev.im)>1e-6;
+    const evec=!isC?(state.dim===2?eigenvec2(matrix,ev.re):eigenvec3(matrix,ev.re)):null;
+    const d=document.createElement("div");d.style.cssText=`margin-bottom:8px;padding-bottom:6px;border-bottom:${i<evs.length-1?`1px solid ${C.border}`:"none"}`;
+    let html=`<div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="color:${ecs[i]};font-size:12px;font-weight:700">λ${["₁","₂","₃"][i]}</span><span style="color:${ecs[i]};font-weight:700;font-size:12px">${isC?`${ev.re.toFixed(2)}±${Math.abs(ev.im).toFixed(2)}i`:ev.re.toFixed(3)}</span></div>`;
+    if(isC)html+=`<div style="font-size:10px;color:${C.axisLabel};font-style:italic">Complex → rotation in a plane</div>`;
+    else{const desc=Math.abs(ev.re)<1e-9?"→ zero":Math.abs(ev.re-1)<1e-6?"→ unchanged":ev.re>0?`→ ×${ev.re.toFixed(2)}`:`→ flip ×${Math.abs(ev.re).toFixed(2)}`;html+=`<div style="font-size:10px;color:${C.axisLabel}">dir:[${evec.map(v=>v.toFixed(2)).join(",")}] <span style="color:${ecs[i]}">${desc}</span></div>`;}
+    d.innerHTML=html;list.appendChild(d);
+  });
+}
+
+function updateInversePanel(){
+  const p=el("inversePanel");if(!p)return;
+  if(!state.showInverse){p.style.display="none";return;}p.style.display="block";
+  const matrix=state.dim===2?state.matrix2:state.matrix3;
+  const invM=state.dim===2?inv2(matrix):inv3(matrix);
+  const body=el("inverseBody");if(!body)return;
+  if(!invM){body.innerHTML=`<div style="font-size:11px;color:#ff4466">⚠ Not invertible — det = 0.</div>`;return;}
+  let html=`<div style="font-size:11px;color:${C.text};line-height:1.7;margin-bottom:8px">A⁻¹ undoes exactly what A did. <span style="color:#10b981;font-weight:700">A⁻¹·A = I.</span></div>`;
+  invM.forEach(row=>{html+=`<div style="display:flex;gap:6px;font-size:11px;margin-bottom:3px"><span style="color:${C.axisLabel}">[</span>${row.map(v=>`<span style="color:#10b981;min-width:52px;text-align:center">${v.toFixed(3)}</span>`).join("")}<span style="color:${C.axisLabel}">]</span></div>`;});
+  body.innerHTML=html;
+}
+
+// ─── Drag on canvas2D ────────────────────────────────────────
+let dragging=false;
+function setupDrag(){
+  const c=el("canvas2d");if(!c)return;
+  function getVec(e){const rect=c.getBoundingClientRect();const sr=canvasSize()/rect.width;const cx2=e.touches?e.touches[0].clientX:e.clientX;const cy2=e.touches?e.touches[0].clientY:e.clientY;const px=(cx2-rect.left)*sr;const py=(cy2-rect.top)*sr;const sc=Math.floor(canvasSize()/9);return[(px-canvasSize()/2)/sc,-(py-canvasSize()/2)/sc];}
+  c.addEventListener("mousedown",e=>{const v=getVec(e);const dx=v[0]-state.vector2[0],dy=v[1]-state.vector2[1];if(Math.sqrt(dx*dx+dy*dy)<0.6){dragging=true;e.preventDefault();}});
+  c.addEventListener("touchstart",e=>{const v=getVec(e);const dx=v[0]-state.vector2[0],dy=v[1]-state.vector2[1];if(Math.sqrt(dx*dx+dy*dy)<0.6){dragging=true;e.preventDefault();}},{passive:false});
+  c.addEventListener("mousemove",e=>{if(!dragging)return;const v=getVec(e);state.vector2=[Math.round(v[0]*4)/4,Math.round(v[1]*4)/4];resetAnim();redrawCanvases();updateStats();});
+  c.addEventListener("touchmove",e=>{if(!dragging)return;e.preventDefault();const v=getVec(e);state.vector2=[Math.round(v[0]*4)/4,Math.round(v[1]*4)/4];resetAnim();redrawCanvases();updateStats();},{passive:false});
+  window.addEventListener("mouseup",()=>{dragging=false;});
+  window.addEventListener("touchend",()=>{dragging=false;});
+}
+
+// ─── Share ───────────────────────────────────────────────────
+function shareConfig(){
+  const cfg={dim:state.dim,m:state.dim===2?state.matrix2:state.matrix3,v:state.dim===2?state.vector2:state.vector3};
+  const url=`${location.href.split("#")[0]}#cfg=${btoa(JSON.stringify(cfg))}`;
+  navigator.clipboard.writeText(url).then(()=>{const b=el("shareBtn");if(b){b.textContent="✓ Copied!";b.style.color="#10b981";b.style.borderColor="#10b981";setTimeout(()=>{b.textContent="🔗 Share";b.style.color=C.axisLabel;b.style.borderColor=C.border;},2000);}}).catch(()=>{});
+}
+
+function loadFromHash(){
+  try{const h=location.hash;if(h.startsWith("#cfg=")){const cfg=JSON.parse(atob(h.slice(5)));if(cfg.dim)state.dim=cfg.dim;if(cfg.m){if(cfg.dim===2)state.matrix2=cfg.m;else state.matrix3=cfg.m;}if(cfg.v){if(cfg.dim===2)state.vector2=cfg.v;else state.vector3=cfg.v;}}}catch(e){}
+}
+
+// ─── Render ──────────────────────────────────────────────────
+function render(){
+  const s=state;
+  const matrix=s.dim===2?s.matrix2:s.matrix3;
+  const vector=s.dim===2?s.vector2:s.vector3;
+  const invM=s.dim===2?inv2(matrix):inv3(matrix);
+  const sz=canvasSize();
+  const eigenColors=["#c084fc","#67e8f9","#fb923c"];
+
+  const mkBtn=(id,txt,onclick,extraStyle="")=>`<button id="${id}" onclick="${onclick}" style="padding:8px 14px;border-radius:8px;border:1.5px solid ${C.border};background:transparent;color:${C.axisLabel};font-size:13px;font-family:'Courier New',monospace;transition:all 0.2s;${extraStyle}">${txt}</button>`;
+  const mkToggle=(id,txt,active,color,onclick)=>`<button id="${id}" onclick="${onclick}" style="flex:1;padding:9px 6px;border-radius:9px;border:2px solid ${active?color:C.border};background:${active?color+"20":"transparent"};color:${active?color:C.axisLabel};font-size:11px;font-family:'Courier New',monospace;font-weight:${active?700:400};transition:all 0.2s">${txt}</button>`;
+  const mkInput=(id,val,onchange)=>`<input type="text" id="${id}" inputmode="text" value="${val}" onchange="${onchange}" onblur="${onchange}" style="width:48px;padding:4px;background:#111827;border:1px solid ${C.border};border-radius:6px;color:${C.text};font-family:'Courier New',monospace;font-size:14px;text-align:center"/>`;
+  const n=matrix.length;
+  const matHtml=matrix.map((row,i)=>`<div style="display:flex;gap:4px;align-items:center"><span style="color:${C.axisLabel};font-size:14px;width:8px">${i===0?"⌈":i===n-1?"⌊":"│"}</span>${row.map((val,j)=>mkInput(`m${i}${j}`,val,`handleMatrixInput(${i},${j},this.value)`)).join("")}<span style="color:${C.axisLabel};font-size:14px;width:8px">${i===0?"⌉":i===n-1?"⌋":"│"}</span></div>`).join("");
+  const vecHtml=vector.map((val,i)=>`<div style="display:flex;gap:4px;align-items:center"><span style="color:${C.axisLabel};font-size:14px;width:8px">${i===0?"⌈":i===n-1?"⌊":"│"}</span>${mkInput(`v${i}`,val,`handleVectorInput(${i},this.value)`)}<span style="color:${C.axisLabel};font-size:14px;width:8px">${i===0?"⌉":i===n-1?"⌋":"│"}</span></div>`).join("");
+  const tv=matMul(matrix,vector);
+  const presets=s.dim===2?[["Rotation 90°","[[0,-1],[1,0]]","[1,0.5]"],["Scale 2×","[[2,0],[0,2]]","[1,1]"],["Shear X","[[1,1],[0,1]]","[1,0.5]"],["Reflection Y","[[-1,0],[0,1]]","[1,1]"],["Identity","[[1,0],[0,1]]","[1,1]"],["🎲 Random",null,null]]:[["Scale 2×","[[2,0,0],[0,2,0],[0,0,2]]","[1,1,1]"],["Shear XY","[[1,1,0],[0,1,0],[0,0,1]]","[1,0.5,0.5]"],["Stretch Z","[[1,0,0],[0,1,0],[0,0,3]]","[0.5,0.5,1]"],["Identity","[[1,0,0],[0,1,0],[0,0,1]]","[1,1,1]"],["🎲 Random",null,null]];
+
+  document.getElementById("root").innerHTML=`
+  <div style="max-width:900px;margin:0 auto">
+    <!-- Header -->
+    <div style="text-align:center;margin-bottom:20px">
+      <div style="font-size:10px;letter-spacing:6px;color:${C.accent};margin-bottom:6px">LINEAR ALGEBRA</div>
+      <h1 style="font-size:24px;font-weight:900;margin:0;background:linear-gradient(135deg,${C.original},${C.transformed});-webkit-background-clip:text;-webkit-text-fill-color:transparent">Matrix × Vector Transform</h1>
+      <p style="color:${C.axisLabel};font-size:12px;margin-top:6px">Geometric interpretation of Av</p>
+      <p style="color:${C.axisLabel};font-size:10px;margin-top:4px;letter-spacing:2px">Design by: <span style="color:${C.text};font-weight:700">Onais Madkhali</span></p>
+    </div>
+
+    <!-- Dim toggle -->
+    <div style="display:flex;justify-content:center;gap:8px;margin-bottom:16px">
+      <button onclick="switchDim(2)" style="padding:6px 20px;border-radius:8px;background:${s.dim===2?C.accent:"transparent"};border:1px solid ${s.dim===2?C.accent:C.border};color:${s.dim===2?"#fff":C.axisLabel};font-family:'Courier New',monospace;font-weight:${s.dim===2?700:400};transition:all 0.2s">2D</button>
+      <button onclick="switchDim(3)" style="padding:6px 20px;border-radius:8px;background:${s.dim===3?C.accent:"transparent"};border:1px solid ${s.dim===3?C.accent:C.border};color:${s.dim===3?"#fff":C.axisLabel};font-family:'Courier New',monospace;font-weight:${s.dim===3?700:400};transition:all 0.2s">3D</button>
+    </div>
+
+    <div style="display:flex;gap:20px;justify-content:center;flex-wrap:wrap">
+      <!-- Canvas column -->
+      <div style="display:flex;flex-direction:column;gap:0">
+
+        ${s.showTip?`<div style="background:#111827;border:1px solid ${C.accent};border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:11px;color:${C.axisLabel};display:flex;justify-content:space-between;align-items:center;gap:8px"><span>💡 <strong style="color:${C.text}">Tip:</strong> Edit the matrix to define the transformation. The grid shows how all of space warps. ${s.dim===2?`Drag the <span style="color:${C.transformed}">orange vector tip</span> to move it.`:""}</span><button onclick="dismissTip()" style="background:none;border:none;color:${C.axisLabel};font-size:14px;cursor:pointer">✕</button></div>`:""}
+
+        <!-- Compact legend -->
+        <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px;background:${C.panel};border:1px solid ${C.border};border-radius:10px;padding:8px 12px">
+          ${[{color:C.original,label:"v (original)",op:0.5},{color:C.transformed,label:"Av (transformed)"},{color:C.basisI,label:s.dim===2?"î (col 1)":"ê₁"},{color:C.basisJ,label:s.dim===2?"ĵ (col 2)":"ê₂"},...(s.showInverse&&invM?[{color:"#10b981",label:"A⁻¹ basis"}]:[])].map(({color,label,op})=>`<div style="display:flex;align-items:center;gap:5px"><div style="width:16px;height:3px;background:${color};border-radius:2px;opacity:${op||1};flex-shrink:0"></div><span style="color:${C.axisLabel};font-size:10px">${label}</span></div>`).join("")}
+        </div>
+
+        <!-- Canvas -->
+        ${s.dim===2?`<canvas id="canvas2d" width="${sz}" height="${sz}" style="border-radius:12px;border:1px solid ${C.border};width:${sz}px;height:${sz}px"></canvas>`:`<canvas id="canvas3d" width="${sz}" height="${sz}" style="border-radius:12px;border:1px solid ${C.border};width:${sz}px;height:${sz}px"></canvas>`}
+
+        ${s.dim===3?`<div style="display:flex;align-items:center;gap:10px;margin-top:10px;background:${C.panel};border:1px solid ${C.border};border-radius:10px;padding:8px 14px"><span style="color:${C.axisLabel};font-size:10px;white-space:nowrap">🔄 View angle</span><input type="range" min="0" max="360" value="${s.rotateY}" oninput="setRotateY(this.value)" style="flex:1;accent-color:${C.accent}"/><span style="color:${C.text};font-size:10px;min-width:32px;text-align:right">${s.rotateY}°</span></div>`:""}
+
+        <!-- Controls -->
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:center;flex-wrap:wrap">
+          <button id="playBtn" onclick="playAnim()" style="padding:8px 20px;border-radius:8px;border:none;color:#fff;font-size:13px;font-weight:700;font-family:'Courier New',monospace;background:linear-gradient(135deg,${C.original},${C.accent})">▶ Animate</button>
+          <button id="loopBtn" onclick="toggleLoop()" style="padding:8px 14px;border-radius:8px;border:1.5px solid ${C.border};background:transparent;color:${C.axisLabel};font-size:13px;font-family:'Courier New',monospace;transition:all 0.2s">⟳ Loop</button>
+          <button onclick="resetAnim()" style="padding:8px 12px;border-radius:8px;border:1px solid ${C.border};background:transparent;color:${C.axisLabel};font-size:13px;font-family:'Courier New',monospace">↺ Reset</button>
+          <button id="shareBtn" onclick="shareConfig()" style="padding:8px 12px;border-radius:8px;border:1px solid ${C.border};background:transparent;color:${C.axisLabel};font-size:13px;font-family:'Courier New',monospace;transition:all 0.3s">🔗 Share</button>
+        </div>
+
+        <!-- Progress bar -->
+        <div style="margin-top:8px;height:3px;border-radius:2px;background:${C.border};overflow:hidden"><div id="progressBar" style="width:${s.animT*100}%;height:100%;background:linear-gradient(90deg,${C.original},${C.transformed});transition:width 0.05s linear"></div></div>
+
+        <!-- Phase label -->
+        <div id="phaseLabel" style="display:none;text-align:center;margin-top:6px;font-size:11px;font-weight:700;letter-spacing:1px"></div>
+
+        <!-- Overlay toggles -->
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          ${mkToggle("detToggle","⬡ Determinant",s.showDet,"#f59e0b","toggleOverlay('det')")}
+          ${mkToggle("eigenToggle","⟶ Eigenvectors",s.showEigen,"#c084fc","toggleOverlay('eigen')")}
+          ${mkToggle("inverseToggle","A⁻¹ Inverse",s.showInverse,"#10b981","toggleOverlay('inverse')")}
+        </div>
+
+        <!-- Det panel -->
+        <div id="detPanel" style="display:${s.showDet?"block":"none"};background:${C.panel};border:1.5px solid #f59e0b55;border-radius:10px;padding:14px;margin-top:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="color:${C.axisLabel};font-size:11px;letter-spacing:2px">DET(A)</span><span id="detVal" style="font-weight:900;font-size:24px;color:#f59e0b"></span></div>
+          <div id="detMsg" style="font-size:11px;color:${C.text};line-height:1.7"></div>
+          ${s.looping?`<div style="font-size:10px;color:${C.axisLabel};margin-top:6px;border-top:1px solid ${C.border};padding-top:6px">💡 Watch det change live as the transformation animates.</div>`:""}
+        </div>
+
+        <!-- Eigen panel -->
+        <div id="eigenPanel" style="display:${s.showEigen?"block":"none"};background:${C.panel};border:1.5px solid #c084fc55;border-radius:10px;padding:14px;margin-top:8px">
+          <div style="font-size:10px;letter-spacing:3px;color:#c084fc;margin-bottom:6px">EIGENVECTORS</div>
+          <div id="eigenIntro" style="font-size:11px;color:${C.text};line-height:1.7;margin-bottom:8px"></div>
+          <div id="eigenList"></div>
+          <div style="font-size:10px;color:${C.axisLabel};border-top:1px solid ${C.border};padding-top:6px">💡 Enable Loop — eigenvector directions stay fixed while everything else moves.</div>
+        </div>
+
+        <!-- Inverse panel -->
+        <div id="inversePanel" style="display:${s.showInverse?"block":"none"};background:${C.panel};border:1.5px solid #10b98155;border-radius:10px;padding:14px;margin-top:8px">
+          <div style="font-size:10px;letter-spacing:3px;color:#10b981;margin-bottom:6px">INVERSE A⁻¹</div>
+          <div id="inverseBody"></div>
+          ${s.looping?`<div style="font-size:10px;color:${C.axisLabel};margin-top:8px;border-top:1px solid ${C.border};padding-top:6px">💡 In loop mode the green arrows show A⁻¹ basis vectors — watch them undo the transformation on the way back.</div>`:""}
+        </div>
+      </div>
+
+      <!-- Right panel -->
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:270px">
+
+        <!-- Stats -->
+        <div class="panel">
+          <div class="label">VECTOR STATS</div>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            <div class="stat-row"><span style="color:${C.axisLabel};font-size:11px">‖v‖</span><span id="statVLen" style="color:${C.original};font-weight:700;font-size:12px"></span></div>
+            <div class="stat-row"><span style="color:${C.axisLabel};font-size:11px">‖Av‖</span><span id="statAvLen" style="color:${C.transformed};font-weight:700;font-size:12px"></span></div>
+            <div class="stat-row"><span style="color:${C.axisLabel};font-size:11px">Scale</span><span id="statScale" style="color:#aaa;font-weight:700;font-size:12px"></span></div>
+            ${s.dim===2?`<div class="stat-row"><span style="color:${C.axisLabel};font-size:11px">∠v</span><span id="statAngleV" style="color:${C.original};font-weight:700;font-size:12px"></span></div><div class="stat-row"><span style="color:${C.axisLabel};font-size:11px">∠Av</span><span id="statAngleAv" style="color:${C.transformed};font-weight:700;font-size:12px"></span></div><div class="stat-row"><span style="color:${C.axisLabel};font-size:11px">Δangle</span><span id="statDeltaAngle" style="color:#aaa;font-weight:700;font-size:12px"></span></div>`:""}
+          </div>
+        </div>
+
+        <!-- Presets -->
+        <div class="panel">
+          <div class="label">PRESETS</div>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            ${presets.map(([lbl,mat,vec])=>`<button onclick="applyPreset(${mat?`'${mat}'`:"null"},${vec?`'${vec}'`:"null"})" style="padding:6px 10px;border-radius:6px;background:transparent;border:1px solid ${C.border};color:${mat===null?"#f59e0b":C.text};font-size:11px;font-family:'Courier New',monospace;text-align:left;cursor:pointer" onmouseover="this.style.borderColor='${C.accent}'" onmouseout="this.style.borderColor='${C.border}'">${lbl}</button>`).join("")}
+          </div>
+        </div>
+
+        <!-- Matrix -->
+        <div class="panel">
+          <div class="label" style="color:${C.accent}">MATRIX A</div>
+          <div style="display:flex;flex-direction:column;gap:4px">${matHtml}</div>
+        </div>
+
+        <!-- Vector -->
+        <div class="panel">
+          <div class="label" style="color:${C.original}">VECTOR v</div>
+          <div style="display:flex;flex-direction:column;gap:4px">${vecHtml}</div>
+        </div>
+
+        <!-- Result -->
+        <div class="panel">
+          <div class="label" style="color:${C.transformed}">RESULT Av</div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            ${tv.map((val,i)=>`<div class="stat-row"><span style="color:${C.axisLabel};font-size:11px">${s.dim===2?["x′","y′"][i]:["x′","y′","z′"][i]}</span><span id="result${i}" style="color:${C.transformed};font-weight:700;font-size:12px">${val.toFixed(3)}</span></div>`).join("")}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  // Draw canvases
+  setTimeout(()=>{
+    redrawCanvases();
+    if(s.dim===2)setupDrag();
+    updateStats();
+    updateControls();
+    updatePhaseLabel();
+  },0);
+}
+
+// ─── Event handlers (global) ─────────────────────────────────
+window.switchDim=d=>{state.dim=d;resetAnim();render();};
+window.dismissTip=()=>{state.showTip=false;render();};
+window.toggleOverlay=key=>{if(key==="det")state.showDet=!state.showDet;else if(key==="eigen")state.showEigen=!state.showEigen;else state.showInverse=!state.showInverse;redrawCanvases();render();};
+window.setRotateY=v=>{state.rotateY=Number(v);redrawCanvases();el("canvas3d").previousElementSibling&&null;/* update label inline */const lbl=document.querySelectorAll("[id]");/* find rotateY label */ document.querySelectorAll("span").forEach(s=>{if(s.textContent===state.rotateY-1+"°"||s.textContent.endsWith("°"))s.textContent=state.rotateY+"°";});};
+window.handleMatrixInput=(i,j,val)=>{const v=parseFloat(val);if(isNaN(v))return;if(state.dim===2){const m=state.matrix2.map(r=>[...r]);m[i][j]=v;state.matrix2=m;}else{const m=state.matrix3.map(r=>[...r]);m[i][j]=v;state.matrix3=m;}resetAnim();redrawCanvases();updateStats();};
+window.handleVectorInput=(i,val)=>{const v=parseFloat(val);if(isNaN(v))return;if(state.dim===2){const nv=[...state.vector2];nv[i]=v;state.vector2=nv;}else{const nv=[...state.vector3];nv[i]=v;state.vector3=nv;}resetAnim();redrawCanvases();updateStats();};
+window.applyPreset=(mat,vec)=>{if(mat===null){if(state.dim===2)state.matrix2=randMat2();else state.matrix3=randMat3();}else{const m=JSON.parse(mat),v=JSON.parse(vec);if(state.dim===2){state.matrix2=m;state.vector2=v;}else{state.matrix3=m;state.vector3=v;}}resetAnim();render();};
+window.shareConfig=shareConfig;
+window.playAnim=playAnim;
+window.toggleLoop=toggleLoop;
+window.resetAnim=resetAnim;
+
+// ─── Resize ──────────────────────────────────────────────────
+window.addEventListener("resize",()=>{const c2=el("canvas2d"),c3=el("canvas3d");const sz=canvasSize();if(c2){c2.width=sz;c2.height=sz;c2.style.width=sz+"px";c2.style.height=sz+"px";}if(c3){c3.width=sz;c3.height=sz;c3.style.width=sz+"px";c3.style.height=sz+"px";}redrawCanvases();});
+
+// ─── Boot ────────────────────────────────────────────────────
+loadFromHash();
+render();
+</script>
+</body>
+</html>
